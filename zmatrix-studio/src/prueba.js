@@ -67,6 +67,26 @@ async function correr(win, cfg) {
     await js(`document.querySelector('.gal-grupo[data-grupo="g1"] .grupo-plegar').click()`); await dormir(400);
     ok((await js('window.zm.leerGaleria()')).grupos[0].plegado === true && !(await js(`!!document.querySelector('.gal-grupo[data-grupo="g1"] .tarjetas')`)), 'galería: el grupo se pliega y se recuerda');
     await captura('00b-galeria-grupos.png');
+    // arrastrar cerca del borde de abajo desplaza la vista sola; al soltar se detiene
+    const scroll = await js(`(async () => {
+      const t = document.querySelector('.tarjeta-diseno'), dt = new DataTransfer();
+      let sc = document.getElementById('tarjetas');
+      while (sc && !(['auto', 'scroll'].includes(getComputedStyle(sc).overflowY) && sc.scrollHeight > sc.clientHeight)) sc = sc.parentElement;
+      sc = sc || document.scrollingElement;
+      sc.scrollTop = 0;
+      const r = sc === document.scrollingElement ? { bottom: innerHeight } : sc.getBoundingClientRect();
+      t.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
+      const antes = sc.scrollTop;
+      for (let i = 0; i < 8; i++) { document.body.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt, clientX: 300, clientY: r.bottom - 10 })); await new Promise(f => setTimeout(f, 60)); }
+      const durante = sc.scrollTop;
+      t.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: dt }));
+      await new Promise(f => setTimeout(f, 200));
+      const tras = sc.scrollTop; await new Promise(f => setTimeout(f, 200));
+      const res = { antes, durante, quieto: sc.scrollTop === tras };
+      sc.scrollTop = 0;
+      return res;
+    })()`);
+    ok(scroll.durante > scroll.antes + 50 && scroll.quieto, 'galería: al arrastrar cerca del borde la vista se desplaza sola y se detiene al soltar (' + JSON.stringify(scroll) + ')');
     await js(`document.querySelector('.gal-grupo[data-grupo="g1"] .grupo-plegar').click()`); await dormir(300);
     await js(`document.querySelector('.gal-grupo[data-grupo="g1"] .grupo-cab .icono.peligro').click()`); await dormir(300);
     await js("document.getElementById('modalForm').requestSubmit()"); await dormir(600);

@@ -357,8 +357,46 @@ function seccionGrupo(g, lista) {
 }
 
 let arrastre = null; // { tipo: 'diseno', nombre } | { tipo: 'grupo', id }
+
+/* Desplazamiento automatico al arrastrar cerca del borde de arriba o de abajo de la vista
+ * (mas rapido cuanto mas cerca del borde). dragover llega varias veces por segundo aunque el raton
+ * no se mueva, asi que solo guarda la velocidad; un bucle de cuadros hace el desplazamiento. */
+const BORDE_SCROLL = 90;    // px desde el borde donde empieza
+const VEL_MAX_SCROLL = 22;  // px por cuadro
+let velScroll = 0, bucleScroll = 0;
+function contenedorScroll(n) {
+  for (let e = n; e && e !== document.body; e = e.parentElement) {
+    const o = getComputedStyle(e).overflowY;
+    if ((o === 'auto' || o === 'scroll') && e.scrollHeight > e.clientHeight) return e;
+  }
+  return document.scrollingElement;
+}
+function autoScroll(ev) {
+  if (!arrastre) return;
+  const sc = contenedorScroll(C.$('tarjetas'));
+  if (!sc) return;
+  const r = sc === document.scrollingElement ? { top: 0, bottom: window.innerHeight } : sc.getBoundingClientRect();
+  const arriba = ev.clientY - r.top, abajo = r.bottom - ev.clientY;
+  velScroll = arriba < BORDE_SCROLL ? -VEL_MAX_SCROLL * (1 - Math.max(0, arriba) / BORDE_SCROLL)
+    : abajo < BORDE_SCROLL ? VEL_MAX_SCROLL * (1 - Math.max(0, abajo) / BORDE_SCROLL) : 0;
+  if (velScroll && !bucleScroll) {
+    const paso = () => {
+      if (!arrastre || !velScroll) { bucleScroll = 0; return; }
+      sc.scrollTop += velScroll;
+      bucleScroll = requestAnimationFrame(paso);
+    };
+    bucleScroll = requestAnimationFrame(paso);
+  }
+}
+function pararAutoScroll() {
+  velScroll = 0;
+  if (bucleScroll) cancelAnimationFrame(bucleScroll);
+  bucleScroll = 0;
+}
+document.addEventListener('dragover', autoScroll);
 function finArrastre() {
   arrastre = null;
+  pararAutoScroll();
   limpiarMarcas();
   for (const x of document.querySelectorAll('.galeria .arrastrando')) x.classList.remove('arrastrando');
 }
