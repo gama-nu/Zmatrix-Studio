@@ -250,6 +250,28 @@ body:not([data-vista="editor"]) .solo-editor, body:not([data-vista="editor"]) #s
 .tarjeta-nueva { aspect-ratio: auto; min-height: 210px; border-radius: 12px; border: 1.5px dashed var(--borde2); background: transparent; color: var(--tenue); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-weight: 600; }
 .tarjeta-nueva:hover { border-color: var(--acento); color: var(--texto); }
 .tarjeta-nueva .mas { font-size: 30px; line-height: 1; color: var(--acento); }
+/* grupos de la galeria (arrastrar mosaicos y grupos) */
+.galeria .grupos { display: flex; flex-direction: column; gap: 18px; }
+.gal-grupo { border-radius: 12px; position: relative; }
+.grupo-cab { display: flex; align-items: center; gap: 6px; min-height: 34px; margin-bottom: 10px; padding: 0 4px; border-radius: 8px; }
+.gal-grupo.plegado .grupo-cab { margin-bottom: 0; }
+.grupo-cab[draggable="true"] { cursor: grab; }
+.grupo-cab[draggable="true"]:hover { background: var(--sup); }
+.grupo-asa { color: var(--tenue); font-size: 14px; width: 14px; text-align: center; }
+.grupo-plegar { width: 26px; height: 26px; border: none; background: transparent; }
+.grupo-nombre { all: unset; font-weight: 700; font-size: 14px; cursor: text; padding: 2px 6px; border-radius: 6px; }
+button.grupo-nombre:hover, button.grupo-nombre:focus-visible { background: var(--borde2); outline: none; }
+.grupo-cab .icono.peligro { width: 28px; height: 28px; opacity: 0; transition: opacity .12s; }
+.grupo-cab:hover .icono.peligro, .grupo-cab .icono.peligro:focus-visible { opacity: 1; }
+.grupo-vacio { grid-column: 1 / -1; min-height: 80px; display: grid; place-items: center; border: 1.5px dashed var(--borde2); border-radius: 12px; }
+.tarjeta-diseno[draggable="true"] { cursor: grab; }
+.tarjeta-diseno.arrastrando, .gal-grupo.arrastrando { opacity: .35; }
+.tarjeta-diseno.soltar-antes { box-shadow: -4px 0 0 0 var(--acento); }
+.tarjeta-diseno.soltar-despues { box-shadow: 4px 0 0 0 var(--acento); }
+.gal-grupo.soltar-dentro { outline: 2px dashed var(--acento); outline-offset: 4px; }
+.gal-grupo.soltar-antes::before, .gal-grupo.soltar-despues::after { content: ''; position: absolute; left: 0; right: 0; height: 3px; border-radius: 2px; background: var(--acento); }
+.gal-grupo.soltar-antes::before { top: -10px; }
+.gal-grupo.soltar-despues::after { bottom: -10px; }
 @media (max-width: 1180px) { .inicio-rejilla { grid-template-columns: 1fr; } }
 
 /* ---------- Ajustes ---------- */

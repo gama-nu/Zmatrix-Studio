@@ -5,7 +5,8 @@
   "main": "src/main.js",
   "license": "MIT",
   "scripts": {
-    "start": "electron ."
+    "start": "electron .",
+    "test": "node --test \"test/*.test.js\""
   },
   "dependencies": {
     "zmatrix-engine": "file:../zmatrix-engine"

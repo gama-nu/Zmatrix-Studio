@@ -38,6 +38,43 @@ async function correr(win, cfg) {
   for (let i = 0; i < 20 && !srcInicio; i++) { await dormir(150); srcInicio = await js("document.getElementById('previaInicio').getAttribute('src') || ''"); }
   ok(srcInicio.startsWith('blob:'), 'el Inicio muestra el LCD en vivo');
   await captura('00-inicio.png');
+  // 0b) Galeria: grupos y arrastrar mosaicos (eventos de arrastre reales del navegador)
+  {
+    const arrastrar = (desde, hacia, x, y) => js(`(() => {
+      const a = document.querySelector(${JSON.stringify(desde)}), b = document.querySelector(${JSON.stringify(hacia)});
+      if (!a || !b) return false;
+      const dt = new DataTransfer();
+      const r = b.getBoundingClientRect();
+      const px = ${x == null ? 'r.left + r.width / 2' : x}, py = ${y == null ? 'r.top + r.height / 2' : y};
+      a.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
+      b.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt, clientX: px, clientY: py }));
+      b.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt, clientX: px, clientY: py }));
+      a.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: dt }));
+      return true;
+    })()`);
+    const nombres = await js('window.zm.listarDisenos()');
+    const [d1, d2] = nombres.filter((n) => n !== 'panel-cristal');
+    await js("document.getElementById('btnNuevoGrupo').click()"); await dormir(300);
+    await js("document.getElementById('modalInput').value = 'Relojes'; document.getElementById('modalForm').requestSubmit()"); await dormir(600);
+    ok((await js("[...document.querySelectorAll('.grupo-nombre')].map(e => e.textContent)")).includes('Relojes'), 'galería: se crea un grupo con nombre');
+    const sel = (n) => `.tarjeta-diseno[data-nombre="${n}"]`;
+    await arrastrar(sel(d1), '.gal-grupo[data-grupo="g1"] .tarjetas'); await dormir(500);
+    await arrastrar(sel(d2), sel(d1), `r.left + 5`); await dormir(500); // a la izquierda de d1: queda antes
+    let gal = await js('window.zm.leerGaleria()');
+    ok(JSON.stringify(gal.grupos[0].disenos) === JSON.stringify([d2, d1]), 'galería: arrastrar mueve diseños al grupo y en el orden elegido (' + JSON.stringify(gal.grupos[0].disenos) + ')');
+    ok((await js(`[...document.querySelectorAll('.gal-grupo[data-grupo="g1"] .tarjeta-diseno')].map(t => t.dataset.nombre).join('|')`)) === d2 + '|' + d1, 'galería: el grupo muestra sus diseños');
+    ok((await js("document.querySelectorAll('.tarjeta-diseno').length")) === nDis, 'galería: ningún diseño se pierde ni se repite');
+    await js(`document.querySelector('.gal-grupo[data-grupo="g1"] .grupo-plegar').click()`); await dormir(400);
+    ok((await js('window.zm.leerGaleria()')).grupos[0].plegado === true && !(await js(`!!document.querySelector('.gal-grupo[data-grupo="g1"] .tarjetas')`)), 'galería: el grupo se pliega y se recuerda');
+    await captura('00b-galeria-grupos.png');
+    await js(`document.querySelector('.gal-grupo[data-grupo="g1"] .grupo-plegar').click()`); await dormir(300);
+    await js(`document.querySelector('.gal-grupo[data-grupo="g1"] .grupo-cab .icono.peligro').click()`); await dormir(300);
+    await js("document.getElementById('modalForm').requestSubmit()"); await dormir(600);
+    gal = await js('window.zm.leerGaleria()');
+    ok(gal.grupos.length === 0 && gal.sueltos.includes(d1) && gal.sueltos.includes(d2), 'galería: quitar el grupo no borra diseños (pasan a «Sin grupo»)');
+    ok((await js('window.zm.listarDisenos()')).length === nDis, 'galería: el archivo de orden no aparece como diseño');
+    await js("document.getElementById('aviso').hidden = true"); // que el aviso no tape las pruebas del editor
+  }
   await js("document.getElementById('tabEditor').click()"); await dormir(1500);
   ok(!(await js("document.getElementById('vistaEditor').hidden")), 'la pestaña Editor abre el editor');
   ok(/\d/.test(await js("document.getElementById('tFps').textContent")), 'el pie muestra los fps');

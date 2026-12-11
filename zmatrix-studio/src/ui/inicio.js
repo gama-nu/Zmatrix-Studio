@@ -9,6 +9,7 @@ let C = null;          // contexto que da app.js (estado, utilidades y acciones 
 let auto = null;       // { activo, predeterminado, reglas }
 let estadoAuto = null;
 let disenos = [];
+let orden = { grupos: [], sueltos: [] }; // grupos y orden de la galeria (galeria.js)
 const miniaturas = new Map(); // nombre -> data URL (en memoria mientras la ventana esta abierta)
 let guardarAutoTimer = null;
 let transicion = { tipo: 'disolver', ms: 700 };
@@ -71,6 +72,7 @@ export async function mostrarInicio() {
   estadoAuto = r.estadoAuto;
   transicion = { tipo: 'disolver', ms: 700, ...((r.ajustes || {}).transicion || {}) };
   disenos = await window.zm.listarDisenos();
+  await cargarOrden();
   pintar();
   cargarCarruseles();
   cargarMiniaturas();
@@ -104,8 +106,9 @@ function pintar() {
     seccionCarruseles(),
     C.el('section', { class: 'galeria', 'aria-labelledby': 'tGaleria' },
       C.el('div', { class: 'tarjeta-cab' }, C.el('h2', { id: 'tGaleria' }, 'Diseños'), C.el('span', { class: 'tenue mono', id: 'numDisenos' }), C.el('span', { class: 'relleno' }),
+        C.el('button', { class: 'control', id: 'btnNuevoGrupo', onclick: nuevoGrupo, title: 'Crear un grupo para separar tus diseños (relojes, métricas, música…)' }, '＋ Nuevo grupo'),
         C.el('button', { class: 'control', id: 'btnImportar', onclick: importar, title: 'Abrir un diseño exportado (.zmatrix) con sus imágenes y videos' }, '⇩ Importar…')),
-      C.el('div', { class: 'tarjetas', id: 'tarjetas' })));
+      C.el('div', { class: 'grupos', id: 'tarjetas' })));
   pintarAhora();
   pintarAuto();
   pintarGaleria();
@@ -243,28 +246,203 @@ async function guardarAuto(repintar = false) {
 }
 
 /* ---------- galeria ---------- */
+// Orden y grupos: se piden al proceso principal, que quita los que ya no existen y agrega los nuevos
+async function cargarOrden() {
+  try { orden = await window.zm.leerGaleria(); } catch (_) { orden = { grupos: [], sueltos: disenos.slice() }; }
+}
+async function recargarGaleria() {
+  disenos = await window.zm.listarDisenos();
+  await cargarOrden();
+  pintarGaleria();
+  cargarMiniaturas();
+}
+async function guardarOrden() {
+  // la copia local manda: los botones de la galeria apuntan a estos mismos objetos
+  try { await window.zm.guardarGaleria(orden); } catch (e) { C.aviso('No pude guardar el orden de la galería: ' + C.limpiarError(e), true); }
+}
+
+function tarjetaDiseno(n) {
+  const img = C.el('img', { class: 'miniatura', alt: '', loading: 'lazy', draggable: 'false' });
+  if (miniaturas.has(n)) img.src = miniaturas.get(n);
+  const t = C.el('article', { class: 'tarjeta-diseno', 'data-nombre': n, draggable: 'true', title: 'Arrastra para moverlo o pasarlo a otro grupo' },
+    C.el('div', { class: 'mini-marco' },
+      C.el('button', { class: 'mini-boton', title: 'Usar en el LCD', 'aria-label': 'Usar ' + n + ' en el LCD', onclick: () => usar(n) }, img),
+      C.el('span', { class: 'marcas' }),
+      // acciones sobre la miniatura (aparecen al pasar el raton o con el teclado)
+      C.el('div', { class: 'tarjeta-acciones' },
+        C.el('button', { class: 'icono', title: 'Editar', 'aria-label': 'Editar ' + n, onclick: () => editar(n) }, '✎'),
+        C.el('button', { class: 'icono', title: 'Duplicar', 'aria-label': 'Duplicar ' + n, onclick: () => duplicar(n) }, '⧉'),
+        C.el('button', { class: 'icono', title: 'Exportar (para compartir, con sus imágenes y videos)', 'aria-label': 'Exportar ' + n, onclick: () => exportar(n) }, '⇪'),
+        C.el('button', { class: 'icono peligro', title: 'Borrar', 'aria-label': 'Borrar ' + n, onclick: () => borrar(n) }, '✕'))),
+    C.el('div', { class: 'tarjeta-pie' }, C.el('span', { class: 'tarjeta-nombre', title: n }, n)));
+  t.ondragstart = (ev) => {
+    arrastre = { tipo: 'diseno', nombre: n };
+    ev.dataTransfer.effectAllowed = 'move';
+    ev.dataTransfer.setData('text/plain', n);
+    requestAnimationFrame(() => t.classList.add('arrastrando'));
+  };
+  t.ondragend = finArrastre;
+  return t;
+}
+
+// Una seccion de la galeria: un grupo o "Sin grupo" (g = null)
+function seccionGrupo(g, lista) {
+  const cont = C.el('div', { class: 'tarjetas', 'data-grupo': g ? g.id : '' });
+  for (const n of lista) cont.append(tarjetaDiseno(n));
+  if (!g) cont.append(C.el('button', { class: 'tarjeta-nueva', onclick: async () => { await C.nuevoDiseno(); C.mostrarVista('editor'); } }, C.el('span', { class: 'mas' }, '+'), 'Nuevo diseño'));
+  else if (!lista.length) cont.append(C.el('div', { class: 'grupo-vacio tenue' }, 'Arrastra diseños aquí'));
+  cont.ondragover = (ev) => {
+    if (!arrastre || arrastre.tipo !== 'diseno') return;
+    ev.preventDefault();
+    ev.dataTransfer.dropEffect = 'move';
+    marcarDestino(cont, ev.clientX, ev.clientY);
+  };
+  cont.ondrop = (ev) => {
+    if (!arrastre || arrastre.tipo !== 'diseno') return;
+    ev.preventDefault();
+    const { antesDe } = destino(cont, ev.clientX, ev.clientY);
+    moverDiseno(arrastre.nombre, g ? g.id : null, antesDe);
+    finArrastre();
+  };
+  if (!g) {
+    return C.el('div', { class: 'gal-grupo sin-grupo' + (orden.grupos.length ? '' : ' solo'), 'data-grupo': '' },
+      orden.grupos.length ? C.el('div', { class: 'grupo-cab' }, C.el('span', { class: 'grupo-nombre tenue' }, 'Sin grupo'), C.el('span', { class: 'tenue mono' }, String(lista.length))) : null,
+      cont);
+  }
+  const btnPlegar = C.el('button', { class: 'icono grupo-plegar', type: 'button', title: g.plegado ? 'Mostrar' : 'Ocultar', 'aria-expanded': String(!g.plegado), 'aria-label': (g.plegado ? 'Mostrar ' : 'Ocultar ') + g.nombre }, g.plegado ? '▸' : '▾');
+  btnPlegar.onclick = () => { g.plegado = !g.plegado; guardarOrden(); pintarGaleria(); };
+  const nombre = C.el('button', { class: 'grupo-nombre', type: 'button', title: 'Cambiar el nombre del grupo' }, g.nombre);
+  nombre.onclick = () => renombrarGrupo(g);
+  const cab = C.el('div', { class: 'grupo-cab', draggable: 'true', title: 'Arrastra para cambiar el orden de los grupos' },
+    C.el('span', { class: 'grupo-asa', 'aria-hidden': 'true' }, '⠿'), btnPlegar, nombre,
+    C.el('span', { class: 'tenue mono' }, String(lista.length)), C.el('span', { class: 'relleno' }),
+    C.el('button', { class: 'icono peligro', type: 'button', title: 'Quitar el grupo (sus diseños pasan a «Sin grupo»; no se borra ningún diseño)', 'aria-label': 'Quitar el grupo ' + g.nombre, onclick: () => quitarGrupo(g) }, '✕'));
+  const sec = C.el('div', { class: 'gal-grupo' + (g.plegado ? ' plegado' : ''), 'data-grupo': g.id }, cab, g.plegado ? null : cont);
+  cab.ondragstart = (ev) => {
+    if (ev.target !== cab) return;
+    arrastre = { tipo: 'grupo', id: g.id };
+    ev.dataTransfer.effectAllowed = 'move';
+    ev.dataTransfer.setData('text/plain', g.nombre);
+    requestAnimationFrame(() => sec.classList.add('arrastrando'));
+  };
+  cab.ondragend = finArrastre;
+  // soltar un diseno sobre la cabecera (sirve con el grupo plegado): va al final del grupo
+  sec.ondragover = (ev) => {
+    if (!arrastre) return;
+    if (arrastre.tipo === 'grupo' && arrastre.id !== g.id) {
+      ev.preventDefault();
+      const r = sec.getBoundingClientRect();
+      limpiarMarcas();
+      sec.classList.add(ev.clientY < r.top + r.height / 2 ? 'soltar-antes' : 'soltar-despues');
+    } else if (arrastre.tipo === 'diseno' && (g.plegado || cab.contains(ev.target))) {
+      ev.preventDefault();
+      limpiarMarcas();
+      sec.classList.add('soltar-dentro');
+    }
+  };
+  sec.ondrop = (ev) => {
+    if (!arrastre) return;
+    if (arrastre.tipo === 'grupo' && arrastre.id !== g.id) {
+      ev.preventDefault();
+      const r = sec.getBoundingClientRect();
+      moverGrupo(arrastre.id, g.id, ev.clientY >= r.top + r.height / 2);
+      finArrastre();
+    } else if (arrastre.tipo === 'diseno' && (g.plegado || cab.contains(ev.target))) {
+      ev.preventDefault();
+      moverDiseno(arrastre.nombre, g.id, null);
+      finArrastre();
+    }
+  };
+  return sec;
+}
+
+let arrastre = null; // { tipo: 'diseno', nombre } | { tipo: 'grupo', id }
+function finArrastre() {
+  arrastre = null;
+  limpiarMarcas();
+  for (const x of document.querySelectorAll('.galeria .arrastrando')) x.classList.remove('arrastrando');
+}
+function limpiarMarcas() {
+  for (const x of document.querySelectorAll('.galeria .soltar-antes, .galeria .soltar-despues, .galeria .soltar-dentro')) x.classList.remove('soltar-antes', 'soltar-despues', 'soltar-dentro');
+}
+// Tarjeta mas cercana al raton dentro de una rejilla: se inserta antes o despues de ella
+function destino(cont, x, y) {
+  let mejor = null, dist = Infinity;
+  for (const t of cont.querySelectorAll('.tarjeta-diseno')) {
+    if (arrastre && t.dataset.nombre === arrastre.nombre) continue;
+    const r = t.getBoundingClientRect();
+    const d = Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2));
+    if (d < dist) { dist = d; mejor = { t, despues: x > r.left + r.width / 2 } }
+  }
+  if (!mejor) return { antesDe: null, t: null };
+  if (!mejor.despues) return { antesDe: mejor.t.dataset.nombre, t: mejor.t, lado: 'antes' };
+  let sig = mejor.t.nextElementSibling;
+  while (sig && (!sig.classList.contains('tarjeta-diseno') || (arrastre && sig.dataset.nombre === arrastre.nombre))) sig = sig.nextElementSibling;
+  return { antesDe: sig && sig.classList.contains('tarjeta-diseno') ? sig.dataset.nombre : null, t: mejor.t, lado: 'despues' };
+}
+function marcarDestino(cont, x, y) {
+  limpiarMarcas();
+  const d = destino(cont, x, y);
+  if (d.t) d.t.classList.add(d.lado === 'antes' ? 'soltar-antes' : 'soltar-despues');
+  else cont.closest('.gal-grupo').classList.add('soltar-dentro');
+}
+
+function listaDe(idGrupo) {
+  if (!idGrupo) return orden.sueltos;
+  const g = orden.grupos.find((x) => x.id === idGrupo);
+  return g ? g.disenos : orden.sueltos;
+}
+function moverDiseno(nombre, idGrupo, antesDe) {
+  for (const l of [orden.sueltos, ...orden.grupos.map((g) => g.disenos)]) { const i = l.indexOf(nombre); if (i >= 0) l.splice(i, 1); }
+  const lista = listaDe(idGrupo);
+  const i = antesDe ? lista.indexOf(antesDe) : -1;
+  if (i >= 0) lista.splice(i, 0, nombre); else lista.push(nombre);
+  guardarOrden();
+  pintarGaleria();
+}
+function moverGrupo(id, junto, despues) {
+  const i = orden.grupos.findIndex((g) => g.id === id);
+  if (i < 0) return;
+  const [g] = orden.grupos.splice(i, 1);
+  let j = orden.grupos.findIndex((x) => x.id === junto);
+  if (j < 0) j = orden.grupos.length; else if (despues) j++;
+  orden.grupos.splice(j, 0, g);
+  guardarOrden();
+  pintarGaleria();
+}
+async function nuevoGrupo() {
+  const nombre = await C.preguntar('Nombre del grupo nuevo (por ejemplo: Relojes, Métricas, Música)', 'Grupo nuevo', (v) => (v.trim() ? '' : 'Escribe un nombre'));
+  if (!nombre) return;
+  let k = orden.grupos.length + 1;
+  while (orden.grupos.some((g) => g.id === 'g' + k)) k++;
+  orden.grupos.push({ id: 'g' + k, nombre: nombre.slice(0, 40), plegado: false, disenos: [] });
+  await guardarOrden();
+  pintarGaleria();
+  C.aviso('Grupo «' + nombre + '» creado: arrastra diseños a él');
+}
+async function renombrarGrupo(g) {
+  const nombre = await C.preguntar('Nombre del grupo', g.nombre, (v) => (v.trim() ? '' : 'Escribe un nombre'));
+  if (!nombre || nombre === g.nombre) return;
+  g.nombre = nombre.slice(0, 40);
+  await guardarOrden();
+  pintarGaleria();
+}
+async function quitarGrupo(g) {
+  const ok = !g.disenos.length || await C.confirmar(`¿Quitar el grupo «${g.nombre}»? Sus ${g.disenos.length} diseños pasan a «Sin grupo»; no se borra ninguno.`, 'Quitar grupo', true);
+  if (!ok) return;
+  orden.grupos = orden.grupos.filter((x) => x !== g);
+  orden.sueltos.push(...g.disenos);
+  await guardarOrden();
+  pintarGaleria();
+}
+
 function pintarGaleria() {
   const cont = C.$('tarjetas');
   if (!cont) return;
   cont.textContent = '';
   C.$('numDisenos').textContent = disenos.length;
-  for (const n of disenos) {
-    const img = C.el('img', { class: 'miniatura', alt: '', loading: 'lazy' });
-    if (miniaturas.has(n)) img.src = miniaturas.get(n);
-    const tarjeta = C.el('article', { class: 'tarjeta-diseno', 'data-nombre': n },
-      C.el('div', { class: 'mini-marco' },
-        C.el('button', { class: 'mini-boton', title: 'Usar en el LCD', 'aria-label': 'Usar ' + n + ' en el LCD', onclick: () => usar(n) }, img),
-        C.el('span', { class: 'marcas' }),
-        // acciones sobre la miniatura (aparecen al pasar el raton o con el teclado)
-        C.el('div', { class: 'tarjeta-acciones' },
-          C.el('button', { class: 'icono', title: 'Editar', 'aria-label': 'Editar ' + n, onclick: () => editar(n) }, '✎'),
-          C.el('button', { class: 'icono', title: 'Duplicar', 'aria-label': 'Duplicar ' + n, onclick: () => duplicar(n) }, '⧉'),
-          C.el('button', { class: 'icono', title: 'Exportar (para compartir, con sus imágenes y videos)', 'aria-label': 'Exportar ' + n, onclick: () => exportar(n) }, '⇪'),
-          C.el('button', { class: 'icono peligro', title: 'Borrar', 'aria-label': 'Borrar ' + n, onclick: () => borrar(n) }, '✕'))),
-      C.el('div', { class: 'tarjeta-pie' }, C.el('span', { class: 'tarjeta-nombre', title: n }, n)));
-    cont.append(tarjeta);
-  }
-  cont.append(C.el('button', { class: 'tarjeta-nueva', onclick: async () => { await C.nuevoDiseno(); C.mostrarVista('editor'); } }, C.el('span', { class: 'mas' }, '+'), 'Nuevo diseño'));
+  for (const g of orden.grupos) cont.append(seccionGrupo(g, g.disenos));
+  cont.append(seccionGrupo(null, orden.sueltos));
   pintarGaleriaMarcas();
 }
 function pintarGaleriaMarcas() {
@@ -307,9 +485,7 @@ async function importar() {
   try {
     const n = await window.zm.importarPaquete();
     if (!n) return;
-    disenos = await window.zm.listarDisenos();
-    pintarGaleria();
-    cargarMiniaturas();
+    await recargarGaleria();
     C.aviso(`Importado como «${n}»`);
   } catch (e) { C.aviso('No pude importar: ' + e.message, true); }
 }
@@ -334,10 +510,8 @@ async function editar(n) {
 }
 async function duplicar(n) {
   const nuevo = await window.zm.copiarDiseno(n);
-  disenos = await window.zm.listarDisenos();
   miniaturas.delete(nuevo);
-  pintarGaleria();
-  cargarMiniaturas();
+  await recargarGaleria();
   C.aviso('Duplicado como «' + nuevo + '»');
 }
 async function borrar(n) {
@@ -347,6 +521,7 @@ async function borrar(n) {
     const lista = await window.zm.borrarDiseno(n);
     miniaturas.delete(n);
     disenos = lista;
+    await cargarOrden();
     if (n === C.E.nombre) { C.marcarSucio(false); await C.cargarLista(lista[0]); await C.abrir(lista[0], { manual: true }); }
     if (auto) {
       auto.reglas = auto.reglas.filter((r) => r.diseno !== n);

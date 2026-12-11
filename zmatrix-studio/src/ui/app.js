@@ -1704,7 +1704,7 @@ async function iniciar() {
     await abrir(nombre);
   });
   zm.on('motor:reiniciado', () => { pedirLimites(); });
-  const ctx = { E, el, $, aviso, abrir, cargarLista, descartarCambios, confirmar, nuevoDiseno, mostrarVista, marcarSucio, limpiarError, textoEstado, METRICAS, vista: () => E.vista };
+  const ctx = { E, el, $, aviso, abrir, cargarLista, descartarCambios, confirmar, preguntar, nuevoDiseno, mostrarVista, marcarSucio, limpiarError, textoEstado, METRICAS, vista: () => E.vista };
   iniciarInicio(ctx);
   iniciarAjustes(ctx);
   iniciarAyuda(ctx);

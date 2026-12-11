@@ -19,6 +19,8 @@ contextBridge.exposeInMainWorld('zm', {
   copiarDiseno: (nombre) => ipcRenderer.invoke('disenos:copiar', nombre),
   iconos: () => ipcRenderer.invoke('motor:iconos'),
   miniatura: (nombre) => ipcRenderer.invoke('disenos:miniatura', nombre),
+  leerGaleria: () => ipcRenderer.invoke('galeria:leer'),
+  guardarGaleria: (orden) => ipcRenderer.invoke('galeria:guardar', orden),
   leerAjustes: () => ipcRenderer.invoke('ajustes:leer'),
   guardarAjustes: (a) => ipcRenderer.invoke('ajustes:guardar', a),
   guardarAuto: (a) => ipcRenderer.invoke('auto:guardar', a),

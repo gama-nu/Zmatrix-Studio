@@ -20,6 +20,9 @@ try { optimizarMod = require('zmatrix-engine/optimizar'); } catch (_) {} // moto
 
 const MOTOR_DIR = path.dirname(require.resolve('zmatrix-engine/package.json'));
 const DISENOS_DIR = path.join(MOTOR_DIR, 'disenos');
+const galeria = require('./galeria');
+// Orden y grupos de la galeria de Inicio. Empieza con punto: ningun diseno puede llamarse asi
+const GALERIA = path.join(DISENOS_DIR, '.galeria.json');
 const PRUEBA = process.env.ZM_PRUEBA ? JSON.parse(process.env.ZM_PRUEBA) : null; // solo pruebas automaticas
 if (PRUEBA) process.on('uncaughtException', (e) => { console.error('EXCEPCION', e.message); });
 
@@ -95,7 +98,7 @@ function leerDiseno(nombre) {
 }
 
 function listarDisenos() {
-  return fs.readdirSync(DISENOS_DIR).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort();
+  return fs.readdirSync(DISENOS_DIR).filter((f) => f.endsWith('.json') && !f.startsWith('.')).map((f) => f.slice(0, -5)).sort();
 }
 
 // El diseno activo es el que muestra "Zmatrix LCD.bat" (el LCD sin el editor)
@@ -391,6 +394,7 @@ function registrarApi() {
     if (!nombreValido(origen) || !fs.existsSync(rutaDiseno(origen))) throw new Error('No existe ese diseño');
     const nuevo = nombreLibre(origen + ' copia');
     fs.copyFileSync(rutaDiseno(origen), rutaDiseno(nuevo));
+    try { galeria.guardar(GALERIA, galeria.insertarDespues(galeria.leer(GALERIA, listarDisenos()), origen, nuevo), listarDisenos()); } catch (e) { console.warn('galeria:', e.message); }
     return nuevo;
   });
   ipcMain.on('app:sucio', (_e, v) => { sucio = !!v; });
@@ -430,6 +434,9 @@ function registrarApi() {
     fs.writeFileSync(r.filePath, JSON.stringify(diseno, null, 2) + '\n');
     return r.filePath;
   });
+  // Galeria de Inicio: orden y grupos (los nombres que ya no existen se quitan solos)
+  ipcMain.handle('galeria:leer', () => galeria.leer(GALERIA, listarDisenos()));
+  ipcMain.handle('galeria:guardar', (_e, orden) => galeria.guardar(GALERIA, orden, listarDisenos()));
   ipcMain.handle('disenos:carpeta', () => shell.openPath(DISENOS_DIR));
   ipcMain.handle('motor:optimizar', (_e, diseno) => { optimizarFondo(diseno); return !!optimizarMod; });
   ipcMain.handle('motor:iconos', () => motor.iconos());
