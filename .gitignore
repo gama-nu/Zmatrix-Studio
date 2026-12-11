@@ -1,0 +1,30 @@
+# Dependencias y compilados
+node_modules/
+dist/
+out/
+
+# Datos locales del usuario (no se publican)
+zmatrix-engine/cache/
+zmatrix-engine/salida/
+zmatrix-engine/disenos/activo.txt
+zmatrix-engine/disenos/papelera/
+zmatrix-engine/disenos/CPU y GPU.json
+zmatrix-engine/disenos/pista ice.json
+zmatrix-engine/disenos/test.json
+zmatrix-engine/herramientas/iconousb-originales.txt
+zmatrix-engine/herramientas/iconousb-modo.txt
+zmatrix-engine/herramientas/iconousb.log
+*.log
+
+# Herramientas de terceros (se descargan aparte; ver herramientas/LEEME.txt)
+zmatrix-engine/herramientas/LibreHardwareMonitor/
+zmatrix-engine/herramientas/PresentMon*.exe
+
+# Material de trabajo y respaldos que no son parte de la app
+Atras/
+PROMPT-para-Claude-Code.md
+
+# Sistema
+Thumbs.db
+desktop.ini
+.DS_Store

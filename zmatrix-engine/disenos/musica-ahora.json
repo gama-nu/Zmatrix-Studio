@@ -1,0 +1,124 @@
+{
+  "fps": "auto",
+  "calidad": 95,
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "Saira-Bold",
+  "fondo": {
+    "tipo": "color",
+    "color": "#07080B"
+  },
+  "elementos": [
+    {
+      "tipo": "portada",
+      "x": 229,
+      "y": 241,
+      "tam": 478,
+      "redondeo": 14,
+      "opacidad": 1
+    },
+    {
+      "tipo": "forma",
+      "x": -21,
+      "y": -10,
+      "ancho": 522,
+      "alto": 502,
+      "esquinas": {
+        "tipo": "recta",
+        "tam": 14
+      },
+      "relleno": "#0c0e12",
+      "opacidad": 0.6,
+      "desenfoque": 12,
+      "borde": {
+        "color": "#ffffff",
+        "ancho": 1.2,
+        "opacidad": 0.22
+      }
+    },
+    {
+      "tipo": "portada",
+      "x": 240,
+      "y": 150,
+      "tam": 176,
+      "redondeo": 18,
+      "brillo": {
+        "color": "rgba(255,61,127,0.45)",
+        "radio": 28
+      }
+    },
+    {
+      "tipo": "cancion",
+      "formato": "{titulo}",
+      "x": 240,
+      "y": 292,
+      "tam": 30,
+      "color": "#FFFFFF",
+      "ancho": 400,
+      "textoVacio": "Nada sonando",
+      "fuente": "Saira-Bold"
+    },
+    {
+      "tipo": "cancion",
+      "formato": "{artista} · {album}",
+      "x": 240,
+      "y": 322,
+      "tam": 17,
+      "color": "#A79BB8",
+      "ancho": 400,
+      "fuente": "Saira-Bold"
+    },
+    {
+      "tipo": "barra",
+      "metrica": "cancionProgreso",
+      "x": 40,
+      "y": 346,
+      "ancho": 400,
+      "alto": 5,
+      "redondeo": 3,
+      "color": [
+        "#FF3D7F",
+        "#A87BFF"
+      ],
+      "colorFondo": "rgba(255,255,255,0.1)",
+      "suave": 0
+    },
+    {
+      "tipo": "musica",
+      "estilo": "barras",
+      "x": 40,
+      "y": 368,
+      "ancho": 400,
+      "alto": 84,
+      "barras": 40,
+      "separacion": 3,
+      "colores": [
+        "#FF3D7F",
+        "#A87BFF"
+      ],
+      "redondeo": true,
+      "picos": false,
+      "sensibilidad": 1
+    },
+    {
+      "tipo": "hora",
+      "formato": "HH:mm",
+      "x": 440,
+      "y": 40,
+      "tam": 30,
+      "color": "#7E7591",
+      "alinear": "right",
+      "fuente": "Saira-Bold"
+    },
+    {
+      "tipo": "cancion",
+      "formato": "{app}",
+      "x": 40,
+      "y": 40,
+      "tam": 30,
+      "color": "#7E7591",
+      "alinear": "left",
+      "fuente": "Saira-Bold"
+    }
+  ]
+}

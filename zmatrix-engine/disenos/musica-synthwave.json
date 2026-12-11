@@ -1,0 +1,52 @@
+{
+  "fps": "auto",
+  "calidad": 95,
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "Audiowide-Regular",
+  "fondo": {
+    "tipo": "color",
+    "color": "#05010d"
+  },
+  "modoJuego": {
+    "ahorro": true,
+    "fps": 4
+  },
+  "elementos": [
+    {
+      "tipo": "musica",
+      "estilo": "synthwave",
+      "x": 0,
+      "y": 0,
+      "ancho": 480,
+      "alto": 480,
+      "colores": [
+        "#FF3D9A",
+        "#FFD23D",
+        "#7A5CFF"
+      ],
+      "velocidad": 1
+    },
+    {
+      "tipo": "hora",
+      "formato": "h:mm",
+      "x": 240,
+      "y": 82,
+      "tam": 64,
+      "color": "#FFE6F4",
+      "brillo": {
+        "color": "#FF3D9A",
+        "radio": 18
+      }
+    },
+    {
+      "tipo": "hora",
+      "formato": "ddd DD MMM",
+      "idioma": "es",
+      "x": 240,
+      "y": 110,
+      "tam": 22,
+      "color": "#FF9AD0"
+    }
+  ]
+}

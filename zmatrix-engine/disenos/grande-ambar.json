@@ -1,0 +1,111 @@
+{
+  "fps": "auto",
+  "calidad": 95,
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "Teko",
+  "fondo": {
+    "tipo": "color",
+    "color": "#0A0600"
+  },
+  "elementos": [
+    {
+      "tipo": "hora",
+      "formato": "HH:mm",
+      "x": 240,
+      "y": 196,
+      "tam": 200,
+      "color": "#FFB000",
+      "brillo": {
+        "color": "rgba(255,176,0,0.55)",
+        "radio": 18
+      }
+    },
+    {
+      "tipo": "linea",
+      "x1": 30,
+      "y1": 232,
+      "x2": 450,
+      "y2": 232,
+      "color": "#FFB000",
+      "ancho": 2,
+      "opacidad": 0.35
+    },
+    {
+      "tipo": "texto",
+      "texto": "CPU",
+      "x": 30,
+      "y": 286,
+      "tam": 36,
+      "color": "#8C6200",
+      "alinear": "left"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "cpuTemp",
+      "sufijo": "°C",
+      "x": 450,
+      "y": 300,
+      "tam": 84,
+      "color": "#FFB000",
+      "alinear": "right",
+      "tamSufijo": 44,
+      "brillo": {
+        "color": "rgba(255,176,0,0.45)",
+        "radio": 12
+      }
+    },
+    {
+      "tipo": "texto",
+      "texto": "GPU",
+      "x": 30,
+      "y": 376,
+      "tam": 36,
+      "color": "#8C6200",
+      "alinear": "left"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "gpuTemp",
+      "sufijo": "°C",
+      "x": 450,
+      "y": 390,
+      "tam": 84,
+      "color": "#FFB000",
+      "alinear": "right",
+      "tamSufijo": 44,
+      "brillo": {
+        "color": "rgba(255,176,0,0.45)",
+        "radio": 12
+      }
+    },
+    {
+      "tipo": "texto",
+      "texto": "RAM",
+      "x": 30,
+      "y": 456,
+      "tam": 36,
+      "color": "#8C6200",
+      "alinear": "left"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "ramUsage",
+      "sufijo": "%",
+      "x": 450,
+      "y": 466,
+      "tam": 64,
+      "color": "#FFB000",
+      "alinear": "right",
+      "tamSufijo": 36,
+      "brillo": {
+        "color": "rgba(255,176,0,0.45)",
+        "radio": 12
+      }
+    }
+  ],
+  "modoJuego": {
+    "ahorro": true,
+    "fps": 5
+  }
+}

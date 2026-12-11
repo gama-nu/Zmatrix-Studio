@@ -1,0 +1,236 @@
+{
+  "fps": "auto",
+  "calidad": 95,
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "Audiowide",
+  "fondo": {
+    "tipo": "color",
+    "color": "#03020A"
+  },
+  "elementos": [
+    {
+      "tipo": "particulas",
+      "estilo": "circuito",
+      "x": 0,
+      "y": 0,
+      "ancho": 480,
+      "alto": 480,
+      "cantidad": 26,
+      "velocidad": 0.8,
+      "colores": [
+        "#123A55",
+        "#3A1350"
+      ]
+    },
+    {
+      "tipo": "forma",
+      "x": 40,
+      "y": 92,
+      "ancho": 400,
+      "alto": 296,
+      "relleno": "#05030C",
+      "opacidad": 0.78,
+      "esquinas": {
+        "tipo": "corte",
+        "tam": 22
+      },
+      "borde": {
+        "color": "#00F0FF",
+        "ancho": 1.5,
+        "opacidad": 0.7
+      },
+      "desenfoque": 6
+    },
+    {
+      "tipo": "hora",
+      "formato": "HH:mm",
+      "x": 240,
+      "y": 72,
+      "tam": 40,
+      "color": "#FFFFFF",
+      "fuente": "Audiowide",
+      "brillo": {
+        "color": "rgba(0,240,255,0.8)",
+        "radio": 16
+      }
+    },
+    {
+      "tipo": "texto",
+      "texto": "CPU",
+      "x": 140,
+      "y": 142,
+      "tam": 15,
+      "color": "#00F0FF",
+      "fuente": "Audiowide"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "cpuTemp",
+      "sufijo": "°",
+      "x": 140,
+      "y": 206,
+      "tam": 58,
+      "color": "#FFFFFF",
+      "fuente": "Audiowide",
+      "tamSufijo": 58,
+      "brillo": {
+        "color": "rgba(0,240,255,0.75)",
+        "radio": 18
+      }
+    },
+    {
+      "tipo": "texto",
+      "texto": "GPU",
+      "x": 340,
+      "y": 142,
+      "tam": 15,
+      "color": "#FF00C8",
+      "fuente": "Audiowide"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "gpuTemp",
+      "sufijo": "°",
+      "x": 340,
+      "y": 206,
+      "tam": 58,
+      "color": "#FFFFFF",
+      "fuente": "Audiowide",
+      "tamSufijo": 58,
+      "brillo": {
+        "color": "rgba(255,0,200,0.75)",
+        "radio": 18
+      }
+    },
+    {
+      "tipo": "barra",
+      "metrica": "cpuUsage",
+      "x": 70,
+      "y": 232,
+      "ancho": 140,
+      "alto": 6,
+      "redondeo": 3.0,
+      "color": [
+        "#00F0FF",
+        "#7CF9FF"
+      ],
+      "colorFondo": "rgba(0,240,255,0.12)",
+      "brillo": {
+        "color": "rgba(0,240,255,0.8)",
+        "radio": 10
+      }
+    },
+    {
+      "tipo": "barra",
+      "metrica": "gpuUsage",
+      "x": 270,
+      "y": 232,
+      "ancho": 140,
+      "alto": 6,
+      "redondeo": 3.0,
+      "color": [
+        "#FF00C8",
+        "#FF7DE6"
+      ],
+      "colorFondo": "rgba(255,0,200,0.12)",
+      "brillo": {
+        "color": "rgba(255,0,200,0.8)",
+        "radio": 10
+      }
+    },
+    {
+      "tipo": "linea",
+      "x1": 240,
+      "y1": 130,
+      "x2": 240,
+      "y2": 250,
+      "color": "#ffffff",
+      "ancho": 1,
+      "opacidad": 0.15
+    },
+    {
+      "tipo": "linea",
+      "x1": 70,
+      "y1": 272,
+      "x2": 410,
+      "y2": 272,
+      "color": "#ffffff",
+      "ancho": 1,
+      "opacidad": 0.12
+    },
+    {
+      "tipo": "texto",
+      "texto": "RAM",
+      "x": 110,
+      "y": 308,
+      "tam": 12,
+      "color": "#7A86A0",
+      "fuente": "Audiowide"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "ramUsage",
+      "sufijo": "%",
+      "x": 110,
+      "y": 346,
+      "tam": 28,
+      "color": "#ffffff",
+      "fuente": "Audiowide",
+      "tamSufijo": 14
+    },
+    {
+      "tipo": "texto",
+      "texto": "FPS",
+      "x": 240,
+      "y": 308,
+      "tam": 12,
+      "color": "#7A86A0",
+      "fuente": "Audiowide"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "fps",
+      "sufijo": "",
+      "x": 240,
+      "y": 346,
+      "tam": 28,
+      "color": "#ffffff",
+      "fuente": "Audiowide",
+      "brillo": {
+        "color": "rgba(255,255,255,0.6)",
+        "radio": 10
+      }
+    },
+    {
+      "tipo": "texto",
+      "texto": "VRAM",
+      "x": 370,
+      "y": 308,
+      "tam": 12,
+      "color": "#7A86A0",
+      "fuente": "Audiowide"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "vramUsage",
+      "sufijo": "%",
+      "x": 370,
+      "y": 346,
+      "tam": 28,
+      "color": "#ffffff",
+      "fuente": "Audiowide",
+      "tamSufijo": 14
+    },
+    {
+      "tipo": "hora",
+      "formato": "ddd DD MMM YYYY",
+      "x": 240,
+      "y": 440,
+      "tam": 15,
+      "color": "#7A86A0",
+      "idioma": "es",
+      "fuente": "Audiowide"
+    }
+  ]
+}

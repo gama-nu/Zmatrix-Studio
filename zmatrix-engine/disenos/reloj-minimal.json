@@ -1,0 +1,106 @@
+{
+  "fps": "auto",
+  "calidad": 95,
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "Rajdhani-Bold",
+  "fondo": {
+    "tipo": "color",
+    "color": "#000000"
+  },
+  "elementos": [
+    {
+      "tipo": "hora",
+      "formato": "HH:mm",
+      "x": 240,
+      "y": 268,
+      "tam": 150,
+      "color": "#F2F2F2",
+      "fuente": "Rajdhani-Bold"
+    },
+    {
+      "tipo": "hora",
+      "formato": "ddd DD MMM",
+      "x": 240.5,
+      "y": 310.5,
+      "tam": 22,
+      "color": "#8B919C",
+      "idioma": "es",
+      "fuente": "Rajdhani-Bold"
+    },
+    {
+      "tipo": "linea",
+      "x1": 200,
+      "y1": 346,
+      "x2": 280,
+      "y2": 346,
+      "color": "#ffffff",
+      "ancho": 1,
+      "opacidad": 0.18
+    },
+    {
+      "tipo": "texto",
+      "texto": "CPU",
+      "x": 66,
+      "y": 379,
+      "tam": 23,
+      "color": "#5C616B",
+      "fuente": "Rajdhani-Bold"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "cpuTemp",
+      "sufijo": "°",
+      "x": 66,
+      "y": 435,
+      "tam": 46,
+      "color": "#E8EAED",
+      "fuente": "Rajdhani-Bold",
+      "tamSufijo": 46
+    },
+    {
+      "tipo": "texto",
+      "texto": "RAM",
+      "x": 240.5,
+      "y": 379,
+      "tam": 23,
+      "color": "#5C616B",
+      "fuente": "Rajdhani-Bold"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "ramUsage",
+      "sufijo": "%",
+      "x": 240.5,
+      "y": 435,
+      "tam": 46,
+      "color": "#E8EAED",
+      "fuente": "Rajdhani-Bold",
+      "tamSufijo": 28
+    },
+    {
+      "tipo": "texto",
+      "texto": "GPU",
+      "x": 415,
+      "y": 379,
+      "tam": 23,
+      "color": "#5C616B",
+      "fuente": "Rajdhani-Bold"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "gpuTemp",
+      "sufijo": "°",
+      "x": 415,
+      "y": 435,
+      "tam": 46,
+      "color": "#E8EAED",
+      "fuente": "Rajdhani-Bold",
+      "tamSufijo": 46
+    }
+  ],
+  "modoJuego": {
+    "ahorro": true,
+    "fps": 5
+  }
+}

@@ -1,0 +1,278 @@
+{
+  "fps": "auto",
+  "calidad": 95,
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "Orbitron",
+  "fondo": {
+    "tipo": "color",
+    "color": "#03050B"
+  },
+  "elementos": [
+    {
+      "tipo": "forma",
+      "x": 0,
+      "y": 0,
+      "ancho": 480,
+      "alto": 480,
+      "relleno": [
+        "#060A12",
+        "#02030A"
+      ],
+      "opacidad": 1
+    },
+    {
+      "tipo": "linea",
+      "x1": 24,
+      "y1": 24,
+      "x2": 58,
+      "y2": 24,
+      "color": "#3DE8FF",
+      "ancho": 3,
+      "opacidad": 0.8
+    },
+    {
+      "tipo": "linea",
+      "x1": 24,
+      "y1": 24,
+      "x2": 24,
+      "y2": 58,
+      "color": "#3DE8FF",
+      "ancho": 3,
+      "opacidad": 0.8
+    },
+    {
+      "tipo": "linea",
+      "x1": 456,
+      "y1": 24,
+      "x2": 422,
+      "y2": 24,
+      "color": "#3DE8FF",
+      "ancho": 3,
+      "opacidad": 0.8
+    },
+    {
+      "tipo": "linea",
+      "x1": 456,
+      "y1": 24,
+      "x2": 456,
+      "y2": 58,
+      "color": "#3DE8FF",
+      "ancho": 3,
+      "opacidad": 0.8
+    },
+    {
+      "tipo": "linea",
+      "x1": 24,
+      "y1": 456,
+      "x2": 58,
+      "y2": 456,
+      "color": "#3DE8FF",
+      "ancho": 3,
+      "opacidad": 0.8
+    },
+    {
+      "tipo": "linea",
+      "x1": 24,
+      "y1": 456,
+      "x2": 24,
+      "y2": 422,
+      "color": "#3DE8FF",
+      "ancho": 3,
+      "opacidad": 0.8
+    },
+    {
+      "tipo": "linea",
+      "x1": 456,
+      "y1": 456,
+      "x2": 422,
+      "y2": 456,
+      "color": "#3DE8FF",
+      "ancho": 3,
+      "opacidad": 0.8
+    },
+    {
+      "tipo": "linea",
+      "x1": 456,
+      "y1": 456,
+      "x2": 456,
+      "y2": 422,
+      "color": "#3DE8FF",
+      "ancho": 3,
+      "opacidad": 0.8
+    },
+    {
+      "tipo": "particulas",
+      "estilo": "hexagonos",
+      "x": 0,
+      "y": 0,
+      "ancho": 480,
+      "alto": 480,
+      "tamLetra": 34,
+      "velocidad": 0.5,
+      "colores": [
+        "#0E3A4A",
+        "#0B2230"
+      ],
+      "cantidad": 40
+    },
+    {
+      "tipo": "arco",
+      "metrica": "gpuUsage",
+      "x": 240,
+      "y": 240,
+      "radio": 128,
+      "grosor": 10,
+      "inicio": 135,
+      "fin": 405,
+      "color": [
+        "#3DE8FF",
+        "#7DF3FF"
+      ],
+      "colorFondo": "rgba(61,232,255,0.10)",
+      "extremos": "round",
+      "brillo": {
+        "color": "rgba(61,232,255,0.6)",
+        "radio": 14
+      }
+    },
+    {
+      "tipo": "arco",
+      "metrica": "cpuUsage",
+      "x": 240,
+      "y": 240,
+      "radio": 108,
+      "grosor": 4,
+      "inicio": 135,
+      "fin": 405,
+      "color": [
+        "#FF3D7F",
+        "#FF8CB3"
+      ],
+      "colorFondo": "rgba(255,61,127,0.10)",
+      "extremos": "round",
+      "brillo": {
+        "color": "rgba(255,61,127,0.6)",
+        "radio": 10
+      }
+    },
+    {
+      "tipo": "valor",
+      "metrica": "fps",
+      "sufijo": "",
+      "x": 240,
+      "y": 262,
+      "tam": 82,
+      "color": "#FFFFFF",
+      "fuente": "Orbitron",
+      "peso": 900,
+      "anchoMax": 200,
+      "brillo": {
+        "color": "rgba(61,232,255,0.55)",
+        "radio": 18
+      }
+    },
+    {
+      "tipo": "texto",
+      "texto": "FPS",
+      "x": 240,
+      "y": 296,
+      "tam": 16,
+      "color": "#3DE8FF",
+      "fuente": "Orbitron",
+      "peso": 700
+    },
+    {
+      "tipo": "texto",
+      "texto": "GPU",
+      "x": 240,
+      "y": 350,
+      "tam": 11,
+      "color": "#5F7C8A",
+      "fuente": "Orbitron",
+      "peso": 700
+    },
+    {
+      "tipo": "hora",
+      "formato": "HH:mm",
+      "x": 240,
+      "y": 72,
+      "tam": 22,
+      "color": "#9FB6C2",
+      "fuente": "Orbitron",
+      "peso": 700
+    },
+    {
+      "tipo": "texto",
+      "texto": "CPU",
+      "x": 74,
+      "y": 392,
+      "tam": 12,
+      "color": "#FF3D7F",
+      "fuente": "Orbitron",
+      "peso": 700
+    },
+    {
+      "tipo": "valor",
+      "metrica": "cpuTemp",
+      "sufijo": "°",
+      "x": 74,
+      "y": 428,
+      "tam": 30,
+      "color": "#ffffff",
+      "fuente": "Orbitron",
+      "peso": 800,
+      "tamSufijo": 30
+    },
+    {
+      "tipo": "texto",
+      "texto": "GPU",
+      "x": 406,
+      "y": 392,
+      "tam": 12,
+      "color": "#3DE8FF",
+      "fuente": "Orbitron",
+      "peso": 700
+    },
+    {
+      "tipo": "valor",
+      "metrica": "gpuTemp",
+      "sufijo": "°",
+      "x": 406,
+      "y": 428,
+      "tam": 30,
+      "color": "#ffffff",
+      "fuente": "Orbitron",
+      "peso": 800,
+      "tamSufijo": 30
+    },
+    {
+      "tipo": "barra",
+      "metrica": "gpuUsage",
+      "x": 174,
+      "y": 416,
+      "ancho": 132,
+      "alto": 5,
+      "redondeo": 2.5,
+      "color": [
+        "#3DE8FF",
+        "#7DF3FF"
+      ],
+      "colorFondo": "rgba(255,255,255,0.08)"
+    },
+    {
+      "tipo": "barra",
+      "metrica": "cpuUsage",
+      "x": 174,
+      "y": 430,
+      "ancho": 132,
+      "alto": 5,
+      "redondeo": 2.5,
+      "color": [
+        "#FF3D7F",
+        "#FF8CB3"
+      ],
+      "colorFondo": "rgba(255,255,255,0.08)"
+    }
+  ]
+}

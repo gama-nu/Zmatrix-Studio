@@ -1,0 +1,114 @@
+{
+  "fps": "auto",
+  "calidad": 95,
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "Teko",
+  "fondo": {
+    "tipo": "color",
+    "color": "#EEF0F3"
+  },
+  "elementos": [
+    {
+      "tipo": "hora",
+      "formato": "HH:mm",
+      "x": 240,
+      "y": 180,
+      "tam": 170,
+      "color": "#111318"
+    },
+    {
+      "tipo": "hora",
+      "formato": "ddd DD MMM",
+      "x": 240,
+      "y": 232,
+      "tam": 40,
+      "color": "#6B717C",
+      "idioma": "es"
+    },
+    {
+      "tipo": "forma",
+      "x": 24,
+      "y": 262,
+      "ancho": 206,
+      "alto": 194,
+      "relleno": "#FFFFFF",
+      "esquinas": {
+        "tipo": "redonda",
+        "tam": 22
+      }
+    },
+    {
+      "tipo": "forma",
+      "x": 250,
+      "y": 262,
+      "ancho": 206,
+      "alto": 194,
+      "relleno": "#FFFFFF",
+      "esquinas": {
+        "tipo": "redonda",
+        "tam": 22
+      }
+    },
+    {
+      "tipo": "texto",
+      "texto": "CPU",
+      "x": 127,
+      "y": 310,
+      "tam": 32,
+      "color": "#E0531F"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "cpuTemp",
+      "sufijo": "°",
+      "x": 127,
+      "y": 414,
+      "tam": 100,
+      "color": "#111318",
+      "tamSufijo": 100,
+      "coloresValor": [
+        {
+          "desde": 70,
+          "color": "#C98A00"
+        },
+        {
+          "desde": 85,
+          "color": "#D11A2A"
+        }
+      ]
+    },
+    {
+      "tipo": "texto",
+      "texto": "GPU",
+      "x": 353,
+      "y": 310,
+      "tam": 32,
+      "color": "#1F7AE0"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "gpuTemp",
+      "sufijo": "°",
+      "x": 353,
+      "y": 414,
+      "tam": 100,
+      "color": "#111318",
+      "tamSufijo": 100,
+      "coloresValor": [
+        {
+          "desde": 70,
+          "color": "#C98A00"
+        },
+        {
+          "desde": 85,
+          "color": "#D11A2A"
+        }
+      ]
+    }
+  ],
+  "modoJuego": {
+    "ahorro": true,
+    "fps": 5
+  }
+}

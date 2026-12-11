@@ -1,0 +1,67 @@
+{
+  "fps": "auto",
+  "calidad": 95,
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "ChakraPetch-Bold",
+  "fondo": {
+    "tipo": "color",
+    "color": "#000000"
+  },
+  "modoJuego": {
+    "ahorro": true,
+    "fps": 4
+  },
+  "elementos": [
+    {
+      "tipo": "particulas",
+      "estilo": "matrix",
+      "colores": [
+        "#22D35A"
+      ],
+      "tamLetra": 15,
+      "velocidad": 1
+    },
+    {
+      "tipo": "forma",
+      "x": 110,
+      "y": 182,
+      "ancho": 260,
+      "alto": 120,
+      "esquinas": {
+        "tipo": "corte",
+        "tam": 14
+      },
+      "relleno": "#000000",
+      "opacidad": 0.78,
+      "borde": {
+        "color": "#3DFF6E",
+        "ancho": 1.5,
+        "opacidad": 0.8
+      }
+    },
+    {
+      "tipo": "hora",
+      "formato": "h:mm",
+      "x": 240,
+      "y": 262,
+      "tam": 80,
+      "color": "#B8FFCA",
+      "fuente": "ChakraPetch-Bold",
+      "brillo": {
+        "color": "#22D35A",
+        "radio": 14
+      }
+    },
+    {
+      "tipo": "hora",
+      "formato": "ddd DD MMM",
+      "idioma": "es",
+      "x": 240,
+      "y": 290,
+      "tam": 24,
+      "color": "#3DFF6E",
+      "fuente": "ChakraPetch-Bold"
+    }
+  ]
+}

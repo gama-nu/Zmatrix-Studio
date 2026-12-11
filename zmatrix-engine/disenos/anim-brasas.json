@@ -1,0 +1,61 @@
+{
+  "calidad": 100,
+  "fps": 24,
+  "fpsEstatico": 24,
+  "brillo": 100,
+  "angulo": 0,
+  "sensores": {
+    "origen": "auto"
+  },
+  "fondo": {
+    "tipo": "color",
+    "color": "#07080A"
+  },
+  "elementos": [
+    {
+      "tipo": "particulas",
+      "estilo": "brasas",
+      "colores": [
+        "#FF7A3D",
+        "#FFC23D",
+        "#FF3D6E"
+      ],
+      "cantidad": 90
+    },
+    {
+      "tipo": "hora",
+      "formato": "h:mm",
+      "x": 245,
+      "y": 228,
+      "tam": 110,
+      "color": "#ffffff"
+    },
+    {
+      "tipo": "hora",
+      "formato": "ddd DD MMM",
+      "x": 240,
+      "y": 275,
+      "tam": 24,
+      "color": "#9aa0aa",
+      "idioma": "es"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "cpuTemp",
+      "sufijo": "°C",
+      "x": 241.5,
+      "y": 394,
+      "tam": 48,
+      "color": "#ffffff"
+    },
+    {
+      "tipo": "texto",
+      "texto": "CPU",
+      "x": 240,
+      "y": 344.5,
+      "tam": 38,
+      "color": "#ffffff"
+    }
+  ],
+  "fuente": "Orbitron"
+}

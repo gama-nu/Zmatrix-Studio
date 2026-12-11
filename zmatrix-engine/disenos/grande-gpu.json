@@ -1,0 +1,94 @@
+{
+  "fps": "auto",
+  "calidad": 95,
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "Teko",
+  "fondo": {
+    "tipo": "color",
+    "color": "#020409"
+  },
+  "elementos": [
+    {
+      "tipo": "arco",
+      "metrica": "gpuTemp",
+      "x": 240,
+      "y": 210,
+      "radio": 170,
+      "grosor": 30,
+      "inicio": 135,
+      "fin": 405,
+      "color": [
+        "#3DE8FF",
+        "#3D7BFF",
+        "#FF3D7F"
+      ],
+      "colorFondo": "rgba(255,255,255,0.08)",
+      "extremos": "round",
+      "min": 30,
+      "max": 90,
+      "brillo": {
+        "color": "rgba(61,200,255,0.5)",
+        "radio": 16
+      }
+    },
+    {
+      "tipo": "texto",
+      "texto": "GPU",
+      "x": 240,
+      "y": 120,
+      "tam": 44,
+      "color": "#3DE8FF"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "gpuTemp",
+      "sufijo": "°",
+      "x": 240,
+      "y": 268,
+      "tam": 160,
+      "color": "#FFFFFF",
+      "tamSufijo": 160
+    },
+    {
+      "tipo": "texto",
+      "texto": "USO",
+      "x": 120,
+      "y": 402,
+      "tam": 30,
+      "color": "#6B7A8C"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "gpuUsage",
+      "sufijo": "%",
+      "x": 120,
+      "y": 462,
+      "tam": 74,
+      "color": "#FFFFFF",
+      "tamSufijo": 40
+    },
+    {
+      "tipo": "texto",
+      "texto": "POTENCIA",
+      "x": 360,
+      "y": 402,
+      "tam": 30,
+      "color": "#6B7A8C"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "gpuPower",
+      "sufijo": "W",
+      "x": 360,
+      "y": 462,
+      "tam": 74,
+      "color": "#FFFFFF",
+      "tamSufijo": 40
+    }
+  ],
+  "modoJuego": {
+    "ahorro": true,
+    "fps": 5
+  }
+}

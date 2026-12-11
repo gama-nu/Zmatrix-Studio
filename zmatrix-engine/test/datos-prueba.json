@@ -1,0 +1,17 @@
+{
+  "calidad": 100,
+  "fps": "auto",
+  "brillo": 100,
+  "angulo": 0,
+  "sensores": {
+    "origen": "auto",
+    "lhmUrl": "http://localhost:8085/data.json"
+  },
+  "fondo": { "tipo": "video", "ruta": "media/demo.mp4", "ajuste": "cover" },
+  "elementos": [
+    { "tipo": "metrica", "metrica": "cpuTemp", "activo": true, "x": 34, "y": 215, "tam": 80 },
+    { "tipo": "metrica", "metrica": "cpuUsage", "activo": true, "x": 262, "y": 215, "tam": 80 },
+    { "tipo": "metrica", "metrica": "gpuTemp", "activo": true, "x": 34, "y": 335, "tam": 80 },
+    { "tipo": "metrica", "metrica": "gpuUsage", "activo": true, "x": 262, "y": 335, "tam": 80 }
+  ]
+}

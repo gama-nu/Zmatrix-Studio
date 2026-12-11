@@ -1,0 +1,18 @@
+{
+  "calidad": 100,
+  "fps": "auto",
+  "brillo": 100,
+  "angulo": 0,
+  "sensores": {
+    "origen": "os"
+  },
+  "fondo": { "tipo": "video", "ruta": "media/demo.mp4", "ajuste": "cover" },
+  "elementos": [
+    { "tipo": "hora", "activo": true, "formato": "MMM DD", "x": 240, "y": 140, "tam": 40, "contorno": { "ancho": 1, "color": "#ffffff" }
+    },
+    { "tipo": "hora", "activo": true, "formato": "hh:mm", "x": 240, "y": 285, "tam": 144, "contorno": { "ancho": 1, "color": "#ffffff" }
+    },
+    { "tipo": "hora", "activo": true, "formato": "A", "x": 240, "y": 385, "tam": 75, "contorno": { "ancho": 1, "color": "#ffffff" }
+    }
+  ]
+}

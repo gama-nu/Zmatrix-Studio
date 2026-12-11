@@ -1,0 +1,79 @@
+{
+  "fps": "auto",
+  "calidad": 95,
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "Saira-Bold",
+  "fondo": {
+    "tipo": "color",
+    "color": "#07060B"
+  },
+  "elementos": [
+    {
+      "tipo": "forma",
+      "x": 0,
+      "y": 0,
+      "ancho": 480,
+      "alto": 480,
+      "relleno": [
+        "#1D1030",
+        "#07060B"
+      ]
+    },
+    {
+      "tipo": "portada",
+      "x": 240,
+      "y": 148,
+      "tam": 236,
+      "redondeo": 20
+    },
+    {
+      "tipo": "cancion",
+      "formato": "{titulo}",
+      "x": 240,
+      "y": 330,
+      "tam": 50,
+      "color": "#FFFFFF",
+      "ancho": 440,
+      "textoVacio": "Sin música",
+      "fuente": "Saira-Bold"
+    },
+    {
+      "tipo": "cancion",
+      "formato": "{artista}",
+      "x": 240,
+      "y": 376,
+      "tam": 34,
+      "color": "#B4A6D0",
+      "ancho": 440,
+      "fuente": "Saira-Bold"
+    },
+    {
+      "tipo": "barra",
+      "metrica": "cancionProgreso",
+      "x": 30,
+      "y": 408,
+      "ancho": 420,
+      "alto": 12,
+      "redondeo": 6.0,
+      "color": [
+        "#FF3D7F",
+        "#A87BFF"
+      ],
+      "colorFondo": "rgba(255,255,255,0.10)",
+      "suave": 0
+    },
+    {
+      "tipo": "hora",
+      "formato": "HH:mm",
+      "x": 240,
+      "y": 466,
+      "tam": 40,
+      "color": "#7E7591"
+    }
+  ],
+  "modoJuego": {
+    "ahorro": true,
+    "fps": 5
+  }
+}

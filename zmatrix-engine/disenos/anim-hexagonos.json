@@ -1,0 +1,58 @@
+{
+  "fps": "auto",
+  "calidad": 95,
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "Saira-Bold",
+  "fondo": {
+    "tipo": "color",
+    "color": "#03050a"
+  },
+  "modoJuego": {
+    "ahorro": true,
+    "fps": 4
+  },
+  "elementos": [
+    {
+      "tipo": "particulas",
+      "estilo": "hexagonos",
+      "tamLetra": 24,
+      "colores": [
+        "#3DE8FF",
+        "#7A5CFF",
+        "#C6FF3D"
+      ]
+    },
+    {
+      "tipo": "forma",
+      "x": 120,
+      "y": 176,
+      "ancho": 240,
+      "alto": 128,
+      "esquinas": {
+        "tipo": "redonda",
+        "tam": 18
+      },
+      "relleno": "#03050a",
+      "opacidad": 0.8,
+      "desenfoque": 8
+    },
+    {
+      "tipo": "hora",
+      "formato": "h:mm",
+      "x": 240,
+      "y": 258,
+      "tam": 84,
+      "color": "#ffffff"
+    },
+    {
+      "tipo": "hora",
+      "formato": "ddd DD MMM",
+      "idioma": "es",
+      "x": 240,
+      "y": 290,
+      "tam": 22,
+      "color": "#9aa6bd"
+    }
+  ]
+}

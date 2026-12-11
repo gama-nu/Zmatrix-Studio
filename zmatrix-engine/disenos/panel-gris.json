@@ -1,0 +1,33 @@
+{
+  "calidad": 100,
+  "fps": "auto",
+  "fpsEstatico": 24,
+  "brillo": 100,
+  "angulo": 0,
+  "sensores": { "origen": "auto", "lhmUrl": "http://localhost:8085/data.json", "mapa": { "cpuFan": "Nuvoton NCT6798D > Fans > Fan #2", "pumpFan": "Nuvoton NCT6798D > Fans > Fan #6" } },
+  "fondo": { "tipo": "imagen", "ruta": "media/panel-gris.png", "ajuste": "estirar" },
+  "elementos": [
+    { "tipo": "arco", "metrica": "cpuUsage", "x": 97.5, "y": 108, "radio": 67, "grosor": 12.8, "inicio": 42, "fin": 318, "color": "#f4f4f4", "brillo": { "color": "rgba(255,255,255,0.45)", "radio": 8 } },
+    { "tipo": "arco", "metrica": "gpuUsage", "x": 383, "y": 108, "radio": 67, "grosor": 12.8, "inicio": 140, "fin": -136, "color": "#c9c9c9", "brillo": { "color": "rgba(255,255,255,0.3)", "radio": 8 } },
+
+    { "tipo": "valor", "metrica": "cpuUsage", "anchoMax": 76, "sufijo": "%", "x": 97.8, "y": 122, "tam": 34, "fuente": "Saira-Bold", "color": "#ffffff" },
+    { "tipo": "valor", "metrica": "cpuTemp", "anchoMax": 76, "sufijo": "°C", "x": 190, "y": 122, "tam": 34, "fuente": "Saira-Bold", "color": "#ffffff" },
+    { "tipo": "valor", "metrica": "gpuTemp", "anchoMax": 76, "sufijo": "°C", "x": 297, "y": 122, "tam": 34, "fuente": "Saira-Bold", "color": "#d6d6d6" },
+    { "tipo": "valor", "metrica": "gpuUsage", "anchoMax": 76, "sufijo": "%", "x": 385, "y": 122, "tam": 34, "fuente": "Saira-Bold", "color": "#d6d6d6" },
+
+    { "tipo": "valor", "metrica": "cpuPower", "sufijo": "W", "separacion": 6, "x": 190, "y": 212, "tam": 30, "fuente": "Saira-Bold", "color": "#ffffff" },
+    { "tipo": "valor", "metrica": "gpuPower", "sufijo": "W", "separacion": 6, "x": 297, "y": 212, "tam": 30, "fuente": "Saira-Bold", "color": "#ffffff" },
+
+    { "tipo": "valor", "metrica": "cpuFan", "sufijo": "RPM", "separacion": 10, "anchoMax": 205, "x": 121.5, "y": 343, "tam": 42, "fuente": "Saira-Bold", "color": "#ffffff" },
+    { "tipo": "valor", "metrica": "gpuFan", "sufijo": "RPM", "separacion": 10, "anchoMax": 205, "x": 358, "y": 343, "tam": 42, "fuente": "Saira-Bold", "color": "#ffffff" },
+
+    { "tipo": "barra", "metrica": "ramUsage", "x": 23.3, "y": 409.9, "ancho": 433.4, "alto": 7.9, "color": "#d9d9d9" },
+    { "tipo": "valor", "metrica": "ramUsage", "sufijo": "%", "x": 454, "y": 407, "tam": 28, "fuente": "Saira-Bold", "color": "#b5b5b5", "alinear": "right" },
+    { "tipo": "barra", "metrica": "vramUsage", "x": 23.3, "y": 446.5, "ancho": 433.4, "alto": 7.7, "color": "#d9d9d9" },
+    { "tipo": "valor", "metrica": "vramUsage", "sufijo": "%", "x": 454, "y": 444, "tam": 28, "fuente": "Saira-Bold", "color": "#b5b5b5", "alinear": "right" },
+
+    { "tipo": "hora", "formato": "h:mm", "x": 241, "y": 285, "tam": 30, "fuente": "Saira-Bold", "color": "#ffffff", "ocultarSi": { "metrica": "fps", "mayorQue": 0 }, "retardo": 3 },
+    { "tipo": "hora", "formato": "A", "x": 241, "y": 300, "tam": 13, "fuente": "Saira-Bold", "color": "#9a9a9a", "ocultarSi": { "metrica": "fps", "mayorQue": 0 }, "retardo": 3 },
+    { "tipo": "valor", "metrica": "fps", "sufijo": "FPS", "tamSufijo": 13, "separacion": 3, "anchoMax": 104, "x": 241, "y": 289, "tam": 32, "fuente": "Saira-Bold", "color": "#ffffff", "visibleSi": { "metrica": "fps", "mayorQue": 0 }, "retardo": 3 }
+  ]
+}

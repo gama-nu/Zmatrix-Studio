@@ -1,0 +1,843 @@
+'use strict';
+/*
+ * Zmatrix Studio — proceso principal de Electron.
+ * Arranca el motor (zmatrix-engine) en su propio proceso y un icono en la bandeja de Windows.
+ * El editor es una ventana que se crea al pedirla y se destruye al cerrarla (libera su memoria);
+ * el LCD sigue funcionando desde la bandeja. "--bandeja" arranca sin abrir el editor.
+ * La ventana nunca toca archivos ni USB directamente: todo pasa por la API de preload.js.
+ */
+const { app, BrowserWindow, ipcMain, dialog, Menu, Tray, nativeImage, shell } = require('electron');
+const { execFile } = require('child_process');
+const { CapturaAudio, usaMusica } = require('./audio');
+const auto = require('./auto');
+const os = require('os');
+const path = require('path');
+const fs = require('fs');
+const { ClienteMotor } = require('zmatrix-engine/cliente');
+const registro = require('./registro');
+let optimizarMod = null;
+try { optimizarMod = require('zmatrix-engine/optimizar'); } catch (_) {} // motor 1.0.4 o posterior
+
+const MOTOR_DIR = path.dirname(require.resolve('zmatrix-engine/package.json'));
+const DISENOS_DIR = path.join(MOTOR_DIR, 'disenos');
+const PRUEBA = process.env.ZM_PRUEBA ? JSON.parse(process.env.ZM_PRUEBA) : null; // solo pruebas automaticas
+if (PRUEBA) process.on('uncaughtException', (e) => { console.error('EXCEPCION', e.message); });
+
+if (PRUEBA && PRUEBA.userData) app.setPath('userData', PRUEBA.userData); // pruebas: configuracion limpia
+registro.iniciarRegistro(path.join(app.getPath('userData'), 'registro'));
+
+let win = null;
+let motor = null;
+let bandeja = null;
+let sucio = false; // el editor tiene cambios sin guardar
+let cerrando = false; // saliendo o reiniciando
+let ultimoEstado = null;
+let ultimasStats = null;
+const config = {
+  ultimoDiseno: 'panel-cristal', lcd: true,
+  // ajustes globales (pantalla Ajustes): se aplican a todo diseno que llega al motor
+  ajustes: { fps: { modo: 'ventanas', solo: [], excluir: [] }, mapa: {}, lhm: { iniciar: true, ocultarIcono: true }, usb: { ocultarIcono: true }, previaFps: 15,
+    // transicion al cambiar de diseno (reglas, bandeja, galeria); el carrusel tiene la suya
+    transicion: { tipo: 'disolver', ms: 700 },
+    alertas: { activo: false, diseno: 'alerta-temperatura', margen: 3, reglas: [{ metrica: 'cpuTemp', mayorQue: 90, activo: true }, { metrica: 'gpuTemp', mayorQue: 85, activo: true }] },
+    resumen: { activo: false, diseno: 'resumen-partida', segundos: 20 },
+    noche: { activo: false, desde: '23:00', hasta: '07:00', brillo: 20 },
+    apagado: { bloqueo: false, inactivoMin: 0 },
+    clima: null, // { nombre, lat, lon }
+  },
+  carruseles: [],      // { id, nombre, disenos: [], segundos, transicion: { tipo, ms } }
+  carruselActivo: null,
+  // cambio automatico de diseno (pantalla Inicio)
+  auto: { activo: false, predeterminado: null, reglas: [] },
+};
+const rutaConfig = () => path.join(app.getPath('userData'), 'config.json');
+const DEF_AJUSTES = JSON.parse(JSON.stringify(config.ajustes));
+const prog = require('./programador');
+
+function leerConfig() {
+  try {
+    const c = JSON.parse(fs.readFileSync(rutaConfig(), 'utf8'));
+    Object.assign(config, c, {
+      ajustes: { ...config.ajustes, ...(c.ajustes || {}), fps: { ...config.ajustes.fps, ...((c.ajustes || {}).fps || {}) }, lhm: { ...config.ajustes.lhm, ...((c.ajustes || {}).lhm || {}) } },
+      auto: { ...config.auto, ...(c.auto || {}) },
+    });
+    for (const k of ['transicion', 'alertas', 'resumen', 'noche', 'apagado']) config.ajustes[k] = { ...DEF_AJUSTES[k], ...(config.ajustes[k] || {}) };
+    if (!Array.isArray(config.carruseles)) config.carruseles = [];
+  } catch (_) {}
+}
+
+// Diseno + ajustes globales: los ajustes del usuario mandan sobre lo que traiga el archivo
+// Quita solo el LCD del icono "Quitar hardware de forma segura" (ver zmatrix-engine/iconousb.js)
+function iconoUSB(accion) {
+  if (process.platform !== 'win32') return;
+  try { require(path.join(MOTOR_DIR, 'iconousb.js'))[accion]().then((r) => { if (r && !r.ok && r.motivo !== 'no-windows') console.warn('icono USB:', r.motivo); }); } catch (e) { console.warn('icono USB:', e.message); }
+}
+function conAjustes(d) {
+  if (!d) return d;
+  const a = config.ajustes;
+  const sens = { ...(d.sensores || {}) };
+  const mapa = Object.fromEntries(Object.entries(a.mapa || {}).filter(([, v]) => v));
+  if (Object.keys(mapa).length) sens.mapa = { ...(sens.mapa || {}), ...mapa };
+  sens.fps = { ...(sens.fps || {}), modo: a.fps.modo, solo: a.fps.solo || [], excluir: [...new Set([...((sens.fps || {}).excluir || []), ...(a.fps.excluir || [])])] };
+  sens.lhm = { ...(sens.lhm || {}), iniciar: a.lhm.iniciar !== false, ocultarIcono: a.lhm.ocultarIcono !== false, ...(a.lhm.modo ? { modo: a.lhm.modo } : {}) };
+  if (a.clima && a.clima.lat != null) sens.clima = { lat: a.clima.lat, lon: a.clima.lon, nombre: a.clima.nombre };
+  return { ...d, sensores: sens };
+}
+function guardarConfig() {
+  try { fs.mkdirSync(path.dirname(rutaConfig()), { recursive: true }); fs.writeFileSync(rutaConfig(), JSON.stringify(config, null, 2)); } catch (_) {}
+}
+
+const nombreValido = (n) => typeof n === 'string' && /^[\w\- ]{1,60}$/.test(n);
+const rutaDiseno = (n) => path.join(DISENOS_DIR, n + '.json');
+
+function leerDiseno(nombre) {
+  return JSON.parse(fs.readFileSync(rutaDiseno(nombre), 'utf8').replace(/^﻿/, ''));
+}
+
+function listarDisenos() {
+  return fs.readdirSync(DISENOS_DIR).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort();
+}
+
+// El diseno activo es el que muestra "Zmatrix LCD.bat" (el LCD sin el editor)
+function marcarActivo(nombre) {
+  try { fs.writeFileSync(path.join(DISENOS_DIR, 'activo.txt'), nombre); } catch (_) {}
+}
+
+/* --- copia optimizada del video de fondo (480x480): se crea al guardar --- */
+let trabajo = null; // { clave, cancelar }
+function optimizarFondo(diseno) {
+  if (!optimizarMod) return;
+  const f = diseno && diseno.fondo;
+  if (!f || (f.tipo !== 'video' && f.tipo !== 'gif') || !f.ruta || f.optimizar === false) return;
+  const origen = path.isAbsolute(f.ruta) ? f.ruta : path.join(MOTOR_DIR, f.ruta);
+  const destino = optimizarMod.rutaOptimizada(origen, f, MOTOR_DIR);
+  if (!destino || fs.existsSync(destino)) return;
+  if (trabajo && trabajo.clave === destino) return; // ya se esta creando
+  if (trabajo) trabajo.cancelar();
+  const archivo = path.basename(origen);
+  const t = optimizarMod.optimizar(origen, f, MOTOR_DIR, (p) => enviarVentana('optimizar', { estado: 'trabajando', progreso: p, archivo }));
+  trabajo = { clave: destino, cancelar: t.cancelar };
+  enviarVentana('optimizar', { estado: 'trabajando', progreso: 0, archivo });
+  t.promesa.then(() => {
+    trabajo = null;
+    if (motor) motor.recargarFondo(); // el motor pasa a la copia ligera
+    enviarVentana('optimizar', { estado: 'listo', archivo });
+  }).catch((e) => {
+    if (trabajo && trabajo.clave === destino) trabajo = null;
+    if (e.message !== 'cancelado') enviarVentana('optimizar', { estado: 'error', archivo, mensaje: e.message });
+  });
+}
+
+function nombreLibre(base) {
+  base = (base || 'diseno').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w\- ]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 50) || 'diseno';
+  let n = base, k = 2;
+  while (fs.existsSync(rutaDiseno(n))) n = `${base} ${k++}`;
+  return n;
+}
+
+const enviarVentana = (canal, ...args) => { if (win && !win.isDestroyed()) win.webContents.send(canal, ...args); };
+
+/* ---------- musica: captura del audio solo si el diseno del LCD la usa ---------- */
+let captura = null;
+let disenoEnMotor = null;
+function revisarAudio(diseno) {
+  if (diseno) disenoEnMotor = diseno;
+  if (!captura || cerrando) return;
+  // tambien hace falta escuchar si una regla automatica depende de la musica
+  if (usaMusica(disenoEnMotor) || auto.usaReglaMusica(config.auto)) captura.iniciar(); else captura.detener();
+}
+
+/* ---------- cambio automatico de diseno ---------- */
+const senales = { ultimoJuego: null, ultimaMusica: null };
+let vistaActual = 'inicio';  // vista del editor abierta (las reglas se pausan mientras editas)
+let estadoAuto = { regla: null, diseno: null, pausado: false };
+function aplicarAuto() {
+  if (cerrando || !motor) return;
+  const editando = !!(win && !win.isDestroyed() && vistaActual === 'editor');
+  const r = auto.evaluar(config.auto, senales, Date.now(), (n) => nombreValido(n) && fs.existsSync(rutaDiseno(n)));
+  const pausado = !!(config.auto.activo && (editando || sucio));
+  const nuevo = { regla: r ? r.regla : null, diseno: r ? r.diseno : null, pausado, activo: !!config.auto.activo, juego: senales.ultimoJuego != null && Date.now() - senales.ultimoJuego < auto.SOSTENER_MS.juego, musica: senales.ultimaMusica != null && Date.now() - senales.ultimaMusica < auto.SOSTENER_MS.musica };
+  // fin de una partida: resumen unos segundos
+  const res = config.ajustes.resumen;
+  if (jugandoAntes && !nuevo.juego && res.activo && nombreValido(res.diseno) && fs.existsSync(rutaDiseno(res.diseno))) resumenHasta = Date.now() + Math.max(5, Number(res.segundos) || 20) * 1000;
+  jugandoAntes = nuevo.juego;
+  // carrusel activo
+  const car = config.carruseles.find((c) => c.id === config.carruselActivo);
+  const existe = (n) => nombreValido(n) && fs.existsSync(rutaDiseno(n));
+  let objetivo = null, tr = config.ajustes.transicion, motivo = '';
+  const al = config.ajustes.alertas;
+  if (alerta.activa && existe(al.diseno)) { objetivo = al.diseno; tr = { tipo: 'desvanecer', ms: 400 }; motivo = 'alerta'; }
+  else if (Date.now() < resumenHasta) { objetivo = res.diseno; motivo = 'resumen'; }
+  else if (r && r.regla != null) { objetivo = r.diseno; motivo = 'regla'; }
+  else if (car && !(editando || sucio)) {
+    const n = prog.pasoCarrusel(car, carruselEstado, Date.now(), existe);
+    if (n) { objetivo = n; tr = car.transicion || tr; motivo = 'carrusel'; }
+  } else if (r) { objetivo = r.diseno; motivo = 'normal'; }
+  // al terminar una alerta o el resumen sin nada mas que mostrar, vuelve el diseno de antes
+  if (motivo === 'alerta' || motivo === 'resumen') { if (!disenoAntesAviso) disenoAntesAviso = config.ultimoDiseno; }
+  else if (disenoAntesAviso) { if (!objetivo) objetivo = disenoAntesAviso; disenoAntesAviso = null; }
+  nuevo.carrusel = car ? { id: car.id, nombre: car.nombre, diseno: motivo === 'carrusel' ? objetivo : null } : null;
+  nuevo.aviso = motivo === 'alerta' ? 'alerta' : motivo === 'resumen' ? 'resumen' : null;
+  if (JSON.stringify(nuevo) !== JSON.stringify(estadoAuto)) { estadoAuto = nuevo; enviarVentana('auto:estado', estadoAuto); }
+  if (!objetivo || objetivo === config.ultimoDiseno) return;
+  if ((editando || sucio) && motivo !== 'alerta') return; // editando: solo una alerta interrumpe
+  cambiarDiseno(objetivo, tr);
+}
+let jugandoAntes = false, resumenHasta = 0, disenoAntesAviso = null;
+const carruselEstado = { id: null, idx: null, desde: 0 };
+let alerta = { activa: false };
+function estadoCarrusel() { return { activo: config.carruselActivo, carruseles: config.carruseles }; }
+
+/* Alertas: cada 2 s se leen los datos del motor */
+let ultimosDatos = null;
+async function revisarAlertas() {
+  if (cerrando || !motor || !config.ajustes.alertas.activo) { if (alerta.activa) alerta = { activa: false }; return; }
+  try { ultimosDatos = await motor.sensores(); } catch (_) { return; }
+  const a = prog.evaluarAlerta(config.ajustes.alertas, ultimosDatos, alerta.activa);
+  if (a.activa !== alerta.activa) registro.registrar(a.activa ? 'AVISO' : 'INFO', 'app', a.activa ? `alerta: ${a.regla.metrica} = ${Math.round(a.valor)} (limite ${a.regla.mayorQue})` : 'alerta terminada');
+  alerta = a;
+}
+
+/* Modo noche y apagado: cada 5 s (y al bloquear/desbloquear la PC) */
+let pcBloqueada = false, pantallaAntes = '';
+// Al apagar, reiniciar o cerrar sesion en Windows: brillo 0 y negro, igual que al bloquear, y asi se queda.
+// Windows solo avisa a ventanas; en la bandeja no hay ninguna, asi que se crea una invisible (sin pagina).
+let windowsApagando = false;
+function apagarLcdPorWindows(espera) {
+  if (!windowsApagando && motor) {
+    windowsApagando = true;
+    registro.registrar('INFO', 'lcd', 'pantalla apagada (Windows se apaga o cierra sesion)');
+    try { motor.pantalla({ brilloMax: 0, negro: true }); } catch (_) {}
+  }
+  if (espera) { try { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, espera); } catch (_) {} } // da tiempo a que llegue al LCD
+}
+let vigia = null;
+function crearVigiaApagado() {
+  if (process.platform !== 'win32' || vigia || PRUEBA) return;
+  vigia = new BrowserWindow({ show: false, width: 1, height: 1, skipTaskbar: true, focusable: false, webPreferences: { backgroundThrottling: true } });
+  vigia.on('query-session-end', () => apagarLcdPorWindows(0));
+  vigia.on('session-end', () => apagarLcdPorWindows(1500));
+}
+
+function revisarPantalla() {
+  if (cerrando || !motor || windowsApagando) return;
+  const { powerMonitor } = require('electron');
+  let inactivo = 0;
+  try { inactivo = powerMonitor.getSystemIdleTime(); } catch (_) {}
+  const p = prog.evaluarPantalla(config.ajustes.noche, config.ajustes.apagado, { bloqueado: pcBloqueada, inactivoSeg: inactivo, jugando: !!(estadoAuto && estadoAuto.juego), musica: !!(estadoAuto && estadoAuto.musica) });
+  const clave = JSON.stringify(p);
+  if (clave === pantallaAntes) return;
+  pantallaAntes = clave;
+  registro.registrar('INFO', 'lcd', p.negro ? 'pantalla apagada (' + p.motivo + ')' : p.brilloMax != null ? 'modo noche: brillo ' + p.brilloMax + ' %' : 'pantalla normal');
+  motor.pantalla({ brilloMax: p.brilloMax, negro: p.negro });
+  enviarVentana('pantalla:estado', p);
+}
+// Pone un diseno en el LCD (si el editor esta abierto, lo abre el, para que todo quede en sincronia)
+function versionMotor() { try { return require('zmatrix-engine/package.json').version; } catch (_) { return '?'; } }
+
+let transicionPendiente = null;
+function cambiarDiseno(nombre, transicion) {
+  registro.registrar('INFO', 'app', 'diseno en el LCD: ' + nombre);
+  transicionPendiente = { tr: transicion || config.ajustes.transicion, hasta: Date.now() + 4000 };
+  if (win && !win.isDestroyed()) { enviarVentana('bandeja:abrir', nombre); return; }
+  try {
+    motor.diseno(leerDiseno(nombre));
+    config.ultimoDiseno = nombre;
+    guardarConfig();
+    marcarActivo(nombre);
+  } catch (e) { console.error('No pude abrir', nombre, e.message); }
+  pintarBandeja();
+}
+
+/*
+ * Diagnostico: un solo .txt en el Escritorio con lo necesario para encontrar un fallo sin adivinar:
+ * versiones, Windows, pantallas (escala DPI), permisos, ajustes, estado del LCD, del audio, de las
+ * tareas programadas y del icono de LibreHardwareMonitor, y el final del registro.
+ * No incluye datos personales mas alla del nombre de la PC y rutas de carpetas.
+ */
+async function crearDiagnostico() {
+  const { screen } = require('electron');
+  const correr = (cmd, args, max = 6000) => new Promise((ok) => {
+    if (!esWindows) return ok('(solo en Windows)');
+    execFile(cmd, args, { windowsHide: true, timeout: 8000, maxBuffer: 4 * 1024 * 1024 }, (err, so, se) => {
+      const t = (String(so || '') + String(se || '')).trim();
+      ok((t || (err ? 'error: ' + err.message : '(vacio)')).slice(0, max));
+    });
+  });
+  const admin = esWindows ? await new Promise((ok) => execFile('net', ['session'], { windowsHide: true }, (err) => ok(!err))) : null;
+  const leer = (p, max = 8000) => { try { const t = fs.readFileSync(p, 'utf8'); return t.length > max ? '...' + t.slice(-max) : t; } catch (_) { return '(no existe)'; } };
+  const sec = (titulo, cuerpo) => `\n===== ${titulo} =====\n${typeof cuerpo === 'string' ? cuerpo : JSON.stringify(cuerpo, null, 2)}\n`;
+  const pantallas = screen.getAllDisplays().map((d) => ({ id: d.id, tamano: d.size, escala: d.scaleFactor, area: d.workArea, principal: d.id === screen.getPrimaryDisplay().id }));
+  const [tarea, tareaUsb, lhm, dispositivo] = await Promise.all([
+    correr('schtasks.exe', ['/Query', '/TN', TAREA, '/V', '/FO', 'LIST']),
+    correr('schtasks.exe', ['/Query', '/TN', 'Zmatrix USB', '/V', '/FO', 'LIST']),
+    correr('reg.exe', ['query', 'HKCU\\Control Panel\\NotifyIconSettings', '/s', '/f', 'LibreHardwareMonitor']),
+    correr('pnputil.exe', ['/enum-devices', '/connected'], 4 * 1024 * 1024).then((t) => t.split(/\r?\n\s*\r?\n/).filter((b) => /VID_38C1/i.test(b)).join('\n\n') || '(no aparece conectado)'),
+  ]);
+  let txt = `Zmatrix Studio - diagnostico\nCreado: ${new Date().toString()}\n`;
+  txt += sec('Versiones', { app: app.getVersion(), motor: versionMotor(), electron: process.versions.electron, chrome: process.versions.chrome, node: process.versions.node });
+  txt += sec('Equipo', { windows: os.release(), version: os.version ? os.version() : '', arquitectura: os.arch(), cpu: (os.cpus()[0] || {}).model, nucleos: os.cpus().length, ramGB: +(os.totalmem() / 2 ** 30).toFixed(1), ramLibreGB: +(os.freemem() / 2 ** 30).toFixed(1), encendidoHoras: +(os.uptime() / 3600).toFixed(1), administrador: admin, modo: process.argv.includes('--bandeja') ? 'bandeja' : 'ventana', carpetaApp: app.getAppPath(), carpetaMotor: MOTOR_DIR });
+  txt += sec('Pantallas (escala = DPI de Windows: 1 = 100 %, 1.25 = 125 %)', { pantallas, zoomEditor: win && !win.isDestroyed() ? win.webContents.getZoomFactor() : null, ventana: win && !win.isDestroyed() ? win.getBounds() : 'cerrada' });
+  txt += sec('LCD', { estado: ultimoEstado, enviarAlLcd: config.lcd, diseno: config.ultimoDiseno, auto: estadoAuto, ultimasEstadisticas: ultimasStats });
+  txt += sec('Audio (musica)', captura ? { ...captura.estado, activa: captura.activa } : 'sin iniciar');
+  txt += sec('Ajustes', { ajustes: config.ajustes, auto: config.auto, inicioWindows });
+  txt += sec('Tarea "Zmatrix" (iniciar con Windows)', tarea);
+  txt += sec('Tarea "Zmatrix USB" (icono de USB del LCD)', tareaUsb);
+  txt += sec('Dispositivo USB del LCD', dispositivo);
+  txt += sec('iconousb.log', leer(path.join(MOTOR_DIR, 'herramientas', 'iconousb.log')));
+  let infoLhm = null;
+  try { infoLhm = require('zmatrix-engine/lhm').infoLHM(MOTOR_DIR); } catch (e) { infoLhm = { error: e.message }; }
+  txt += sec('LibreHardwareMonitor (carpeta, version .NET 8 = net8, opciones)', infoLhm);
+  txt += sec('Icono de LibreHardwareMonitor en Windows 11 (IsPromoted 0 = escondido; en Windows 10 no existe)', lhm);
+  txt += sec('Registro (lo mas reciente al final)', registro.colaRegistro(300 * 1024));
+  const p = (n) => String(n).padStart(2, '0');
+  const d = new Date();
+  let dir = app.getPath('desktop');
+  if (PRUEBA || !fs.existsSync(dir)) dir = app.getPath('temp');
+  const archivo = path.join(dir, `Zmatrix-diagnostico-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.txt`);
+  fs.writeFileSync(archivo, '\ufeff' + txt.replace(/\r?\n/g, '\r\n'));
+  registro.registrar('INFO', 'app', 'diagnostico creado: ' + archivo);
+  return archivo;
+}
+
+// Avisos y errores de una ventana (editor, captura de audio) al archivo de registro
+function registrarConsola(wc, origen) {
+  wc.on('console-message', (ev) => {
+    const lv = ev.level, msg = ev.message;
+    const esError = lv === 3 || lv === 'error', esAviso = lv === 2 || lv === 'warning';
+    if (esError || esAviso) registro.registrar(esError ? 'ERROR' : 'AVISO', origen, msg + (ev.sourceId ? ` (${path.basename(String(ev.sourceId))}:${ev.lineNumber || ''})` : ''));
+  });
+  wc.on('render-process-gone', (_e, d) => registro.registrar('ERROR', origen, 'la ventana se cerro sola: ' + (d && d.reason)));
+}
+
+async function arrancarMotor(diseno) {
+  const env = { ELECTRON_RUN_AS_NODE: '1' };
+  if (PRUEBA && PRUEBA.usbFalso) env.ZMATRIX_USB_MODULO = PRUEBA.usbFalso;
+  motor = new ClienteMotor({ execPath: process.execPath, env,
+    registro: (l) => { try { process.stdout.write('[motor] ' + l + '\n'); } catch (_) {} registro.registrar(/error|aviso|warn|fall|no pude/i.test(l) ? 'AVISO' : 'INFO', 'motor', l); } });
+  if (!captura) captura = new CapturaAudio({
+    archivoPrueba: PRUEBA && PRUEBA.audioArchivo,
+    alVentana: (wc) => registrarConsola(wc, 'audio'),
+    alDatos: (d) => { if (d && !d.silencio) senales.ultimaMusica = Date.now(); if (motor) motor.audio(d); },
+    alEstado: (e) => { if (e && e.estado !== (captura && captura.ultEstadoReg)) { registro.registrar(e.estado === 'error' ? 'ERROR' : 'INFO', 'audio', e.estado + (e.mensaje ? ': ' + e.mensaje : '')); if (captura) captura.ultEstadoReg = e.estado; } enviarVentana('audio', e); },
+  });
+  // todo diseno que llega al motor pasa por aqui: asi se enciende o apaga la captura de audio
+  const disenoOriginal = motor.diseno.bind(motor);
+  // La transicion solo se usa cuando el cambio lo pidio cambiarDiseno (regla, carrusel, alerta, bandeja,
+  // galeria): las ediciones del editor mandan el diseno a cada rato y no deben animarse.
+  motor.diseno = (d) => {
+    revisarAudio(d);
+    const tr = transicionPendiente && Date.now() < transicionPendiente.hasta ? transicionPendiente.tr : null;
+    transicionPendiente = null;
+    disenoOriginal(conAjustes(d), tr && tr.tipo !== 'ninguna' ? tr : undefined);
+  };
+  motor.on('cuadro', (jpeg, sin) => enviarVentana('cuadro', jpeg, sin));
+  motor.on('estado', (usb, motivo) => { if (!ultimoEstado || ultimoEstado.usb !== usb) registro.registrar('INFO', 'lcd', usb + (motivo ? ' (' + motivo + ')' : '')); ultimoEstado = { usb, motivo }; enviarVentana('estado', ultimoEstado); });
+  motor.on('stats', (s) => { ultimasStats = s; if (s.juego) senales.ultimoJuego = Date.now(); enviarVentana('stats', s); });
+  motor.on('estado', () => pintarBandeja());
+  motor.on('estado', (usb) => { if (usb === 'conectado' && ((config.ajustes.usb || {}).ocultarIcono !== false)) iconoUSB('ocultarIconoUSB'); });
+  motor.on('modo', (m) => enviarVentana('modo', m));
+  motor.on('error', (msg) => { registro.registrar('ERROR', 'motor', msg); enviarVentana('error', msg); });
+  motor.on('salida', (code) => { if (windowsApagando || code === 1073807364) { registro.registrar('INFO', 'motor', 'cerrado por Windows (apagado o cierre de sesion)'); return; } if (!reiniciandoMotor && !cerrando) { registro.registrar('ERROR', 'motor', 'se detuvo con codigo ' + code); enviarVentana('error', 'El motor se detuvo (codigo ' + code + ')'); } });
+  const info = await motor.iniciar(conAjustes(diseno), { baseDir: MOTOR_DIR, previaFps: config.ajustes.previaFps || 15, sim: !!(PRUEBA && PRUEBA.sim) });
+  registro.registrar('INFO', 'motor', 'listo · ' + (info && typeof info === 'object' ? JSON.stringify(info).slice(0, 400) : ''));
+  pantallaAntes = ''; // el motor nuevo no sabe del modo noche/apagado: se le vuelve a decir
+  setTimeout(revisarPantalla, 500);
+  if (!config.lcd) motor.lcd(false);
+  if (!win || win.isDestroyed()) motor.previa(false); // sin editor no hace falta vista previa
+  revisarAudio(diseno);
+}
+// Los cambios de sensores o FPS se aplican volviendo a arrancar el motor (el LCD parpadea un instante)
+let reiniciandoMotor = false;
+async function reiniciarMotor() {
+  const d = disenoEnMotor || leerDiseno(config.ultimoDiseno);
+  reiniciandoMotor = true;
+  if (captura) captura.detener();
+  try { await motor.detener(); } catch (_) {}
+  try { await arrancarMotor(d); } finally { reiniciandoMotor = false; }
+  enviarVentana('motor:reiniciado');
+}
+
+function registrarApi() {
+  ipcMain.handle('disenos:listar', () => listarDisenos());
+  ipcMain.handle('disenos:abrir', (_e, nombre, opc = {}) => {
+    if (!nombreValido(nombre)) throw new Error('Nombre de diseño no válido');
+    const diseno = leerDiseno(nombre);
+    // elegido a mano con el cambio automatico activo: pasa a ser el diseno "normal"
+    if (opc.manual && config.auto.activo) config.auto.predeterminado = nombre;
+    // elegido a mano: el carrusel se detiene (si no, lo cambiaria enseguida)
+    if (opc.manual && config.carruselActivo) { config.carruselActivo = null; enviarVentana('carrusel:estado', estadoCarrusel()); }
+    if (opc.manual && nombre !== config.ultimoDiseno) transicionPendiente = { tr: config.ajustes.transicion, hasta: Date.now() + 4000 };
+    config.ultimoDiseno = nombre;
+    guardarConfig();
+    marcarActivo(nombre);
+    motor.diseno(diseno);
+    pintarBandeja();
+    return { nombre, diseno };
+  });
+  ipcMain.handle('disenos:guardar', (_e, nombre, diseno) => {
+    if (!nombreValido(nombre)) throw new Error('Usa solo letras, números, espacios, - y _ (máximo 60)');
+    fs.writeFileSync(rutaDiseno(nombre), JSON.stringify(diseno, null, 2) + '\n');
+    config.ultimoDiseno = nombre;
+    guardarConfig();
+    marcarActivo(nombre);
+    optimizarFondo(diseno);
+    pintarBandeja();
+    return true;
+  });
+  ipcMain.handle('disenos:nombreLibre', (_e, base) => nombreLibre(base));
+  // copia el archivo tal cual (sin tocar el LCD ni el diseno activo); devuelve el nombre nuevo
+  ipcMain.handle('disenos:copiar', (_e, origen) => {
+    if (!nombreValido(origen) || !fs.existsSync(rutaDiseno(origen))) throw new Error('No existe ese diseño');
+    const nuevo = nombreLibre(origen + ' copia');
+    fs.copyFileSync(rutaDiseno(origen), rutaDiseno(nuevo));
+    return nuevo;
+  });
+  ipcMain.on('app:sucio', (_e, v) => { sucio = !!v; });
+  // Borrar no destruye: lo mueve a disenos/papelera (se puede recuperar a mano)
+  ipcMain.handle('disenos:borrar', (_e, nombre) => {
+    if (!nombreValido(nombre) || !fs.existsSync(rutaDiseno(nombre))) throw new Error('No existe ese diseño');
+    if (listarDisenos().length <= 1) throw new Error('Es el único diseño: crea otro antes de borrarlo');
+    const pap = path.join(DISENOS_DIR, 'papelera');
+    fs.mkdirSync(pap, { recursive: true });
+    const sello = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
+    fs.renameSync(rutaDiseno(nombre), path.join(pap, `${nombre} ${sello}.json`));
+    return listarDisenos();
+  });
+  // Cargar un .json de cualquier carpeta: se copia a disenos/ con un nombre libre
+  ipcMain.handle('disenos:importar', async () => {
+    const r = await dialog.showOpenDialog(win, { title: 'Cargar diseño', properties: ['openFile'], filters: [{ name: 'Diseño Zmatrix', extensions: ['json'] }] });
+    if (r.canceled || !r.filePaths[0]) return null;
+    let d;
+    try { d = JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8').replace(/^\uFEFF/, '')); } catch (e) { throw new Error('El archivo no es un JSON válido: ' + e.message); }
+    if (!d || typeof d !== 'object' || !Array.isArray(d.elementos)) throw new Error('Ese archivo no parece un diseño de Zmatrix (le falta "elementos")');
+    // rutas de medios relativas al archivo original: si existen ahi y no en el motor, se vuelven absolutas
+    const dirOrigen = path.dirname(r.filePaths[0]);
+    const arreglar = (rel) => {
+      if (!rel || path.isAbsolute(rel) || fs.existsSync(path.join(MOTOR_DIR, rel))) return rel;
+      for (const base of [dirOrigen, path.dirname(dirOrigen)]) { const p = path.join(base, rel); if (fs.existsSync(p)) return p; }
+      return rel;
+    };
+    if (d.fondo && d.fondo.ruta) d.fondo.ruta = arreglar(d.fondo.ruta);
+    for (const e of d.elementos) if (e && e.ruta) e.ruta = arreglar(e.ruta);
+    const nombre = nombreLibre(path.basename(r.filePaths[0], '.json'));
+    fs.writeFileSync(rutaDiseno(nombre), JSON.stringify(d, null, 2) + '\n');
+    return nombre;
+  });
+  ipcMain.handle('disenos:exportar', async (_e, nombre, diseno) => {
+    const r = await dialog.showSaveDialog(win, { title: 'Exportar diseño', defaultPath: (nombre || 'diseno') + '.json', filters: [{ name: 'Diseño Zmatrix', extensions: ['json'] }] });
+    if (r.canceled || !r.filePath) return null;
+    fs.writeFileSync(r.filePath, JSON.stringify(diseno, null, 2) + '\n');
+    return r.filePath;
+  });
+  ipcMain.handle('disenos:carpeta', () => shell.openPath(DISENOS_DIR));
+  ipcMain.handle('motor:optimizar', (_e, diseno) => { optimizarFondo(diseno); return !!optimizarMod; });
+  ipcMain.handle('motor:iconos', () => motor.iconos());
+  ipcMain.handle('motor:sprite', (_e, indice) => (motor && motor.sprite ? motor.sprite(indice) : null));
+  ipcMain.on('motor:ocultarPrevia', (_e, indice) => { if (motor && motor.ocultarPrevia) motor.ocultarPrevia(indice); });
+  ipcMain.handle('disenos:existe', (_e, nombre) => nombreValido(nombre) && fs.existsSync(rutaDiseno(nombre)));
+  ipcMain.on('motor:diseno', (_e, diseno) => motor && motor.diseno(diseno));
+  ipcMain.handle('motor:limites', () => motor.limites());
+  ipcMain.handle('motor:fuentes', () => motor.fuentes());
+  ipcMain.handle('motor:listaSensores', () => motor.listaSensores());
+  ipcMain.handle('motor:sensores', () => motor.sensores());
+  ipcMain.handle('motor:lcd', (_e, activo) => { config.lcd = !!activo; guardarConfig(); motor.lcd(!!activo); pintarBandeja(); return config.lcd; });
+  /* --- Inicio (galeria y cambio automatico) y Ajustes --- */
+  ipcMain.on('app:vista', (_e, v) => { vistaActual = v; aplicarAuto(); });
+  ipcMain.handle('disenos:miniatura', async (_e, nombre) => {
+    if (!nombreValido(nombre) || !fs.existsSync(rutaDiseno(nombre))) return null;
+    const dir = path.join(app.getPath('userData'), 'miniaturas');
+    const mt = Math.round(fs.statSync(rutaDiseno(nombre)).mtimeMs);
+    const archivo = path.join(dir, `${nombre}-${mt}.jpg`);
+    if (fs.existsSync(archivo)) return 'data:image/jpeg;base64,' + fs.readFileSync(archivo).toString('base64');
+    const b64 = await motor.miniatura(conAjustes(leerDiseno(nombre)), 240);
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      for (const f of fs.readdirSync(dir)) if (f.startsWith(nombre + '-') && /^\d+\.jpg$/.test(f.slice(nombre.length + 1))) fs.unlinkSync(path.join(dir, f)); // versiones viejas
+      fs.writeFileSync(archivo, Buffer.from(b64, 'base64'));
+    } catch (_) {}
+    return 'data:image/jpeg;base64,' + b64;
+  });
+  ipcMain.handle('ajustes:leer', async () => {
+    let vMotor = '?';
+    try { vMotor = require('zmatrix-engine/package.json').version; } catch (_) {}
+    return { ajustes: config.ajustes, auto: config.auto, inicioWindows, esWindows, versiones: { app: app.getVersion(), motor: vMotor }, estadoAuto };
+  });
+  ipcMain.handle('ajustes:guardar', async (_e, nuevos) => {
+    const antes = JSON.stringify([config.ajustes.fps, config.ajustes.mapa, config.ajustes.lhm]);
+    const antesUsb = (config.ajustes.usb || {}).ocultarIcono !== false;
+    const climaAntes = config.ajustes.clima || null;
+    config.ajustes = { ...config.ajustes, ...nuevos };
+    guardarConfig();
+    registro.registrar('INFO', 'app', 'ajustes guardados: ' + JSON.stringify(nuevos).slice(0, 600));
+    if (motor && win && !win.isDestroyed()) motor.previa(true, config.ajustes.previaFps || 15);
+    const usbAntes = antesUsb, usbAhora = (config.ajustes.usb || {}).ocultarIcono !== false;
+    if (usbAntes !== usbAhora) iconoUSB(usbAhora ? 'ocultarIconoUSB' : 'restaurarIconoUSB');
+    const reiniciar = JSON.stringify([config.ajustes.fps, config.ajustes.mapa, config.ajustes.lhm]) !== antes;
+    if (reiniciar) await reiniciarMotor();
+    else if (JSON.stringify(nuevos.clima || null) !== JSON.stringify(climaAntes) && disenoEnMotor) motor.diseno(disenoEnMotor); // la ciudad nueva llega al motor
+    pantallaAntes = ''; revisarPantalla();
+    return { reiniciado: reiniciar };
+  });
+  ipcMain.handle('auto:guardar', (_e, a) => {
+    config.auto = { activo: !!a.activo, predeterminado: a.predeterminado || config.ultimoDiseno, reglas: Array.isArray(a.reglas) ? a.reglas : [] };
+    guardarConfig();
+    revisarAudio();
+    aplicarAuto();
+    pintarBandeja();
+    return config.auto;
+  });
+  /* --- carruseles --- */
+  ipcMain.handle('carruseles:leer', () => ({ ...estadoCarrusel(), transiciones: prog.TRANSICIONES }));
+  ipcMain.handle('carruseles:guardar', (_e, lista) => {
+    config.carruseles = (Array.isArray(lista) ? lista : []).filter((c) => c && c.id).map((c) => ({
+      id: String(c.id).slice(0, 40), nombre: String(c.nombre || 'Carrusel').slice(0, 60),
+      disenos: (c.disenos || []).filter(nombreValido).slice(0, 50), segundos: Math.max(3, Math.min(3600, Number(c.segundos) || 30)),
+      transicion: { tipo: prog.TRANSICIONES.some(([t]) => t === (c.transicion || {}).tipo) ? c.transicion.tipo : 'disolver', ms: Math.max(150, Math.min(4000, Number((c.transicion || {}).ms) || 700)) },
+    }));
+    if (!config.carruseles.some((c) => c.id === config.carruselActivo)) config.carruselActivo = null;
+    guardarConfig();
+    return estadoCarrusel();
+  });
+  ipcMain.handle('carruseles:activar', (_e, id) => {
+    config.carruselActivo = config.carruseles.some((c) => c.id === id) ? id : null;
+    carruselEstado.id = null; // empieza desde el primero
+    guardarConfig();
+    registro.registrar('INFO', 'app', config.carruselActivo ? 'carrusel activo: ' + config.carruseles.find((c) => c.id === id).nombre : 'carrusel detenido');
+    aplicarAuto();
+    pintarBandeja();
+    return estadoCarrusel();
+  });
+  // probar una transicion en el LCD: vuelve a poner el diseno actual con el efecto
+  ipcMain.handle('transicion:probar', (_e, tr) => {
+    if (!motor || !disenoEnMotor) return false;
+    transicionPendiente = { tr, hasta: Date.now() + 4000 };
+    motor.diseno(disenoEnMotor);
+    return true;
+  });
+  /* --- clima: buscar la ciudad (Open-Meteo, gratis y sin registro) --- */
+  ipcMain.handle('clima:buscar', async (_e, texto) => {
+    const q = String(texto || '').trim().slice(0, 80);
+    if (q.length < 2) return [];
+    const r = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=6&language=es&format=json&name=' + encodeURIComponent(q), { signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error('El servicio del clima no respondió (' + r.status + ')');
+    const j = await r.json();
+    return (j.results || []).map((x) => ({ nombre: [x.name, x.admin1, x.country].filter(Boolean).join(', '), lat: x.latitude, lon: x.longitude }));
+  });
+  /* --- exportar / importar disenos (un solo archivo .zmatrix con sus imagenes y videos) --- */
+  ipcMain.handle('paquete:exportar', async (_e, nombre) => {
+    if (!nombreValido(nombre)) throw new Error('Nombre de diseño no válido');
+    const paquete = require('./paquete');
+    const { dialog } = require('electron');
+    let destino = PRUEBA && (PRUEBA.exportarA || PRUEBA.salida) ? path.join(PRUEBA.exportarA || PRUEBA.salida, nombre + '.zmatrix') : null;
+    if (!destino) {
+      const r = await dialog.showSaveDialog(win, { title: 'Exportar diseño', defaultPath: path.join(app.getPath('documents'), nombre + '.zmatrix'), filters: [{ name: 'Diseño de Zmatrix', extensions: ['zmatrix'] }] });
+      if (r.canceled || !r.filePath) return null;
+      destino = r.filePath;
+    }
+    const info = paquete.exportar(leerDiseno(nombre), nombre, MOTOR_DIR, destino);
+    registro.registrar('INFO', 'app', 'diseno exportado: ' + destino + ' (' + info.medios + ' archivos)');
+    return { ...info, archivo: destino };
+  });
+  ipcMain.handle('paquete:importar', async (_e, rutaPrueba) => {
+    const paquete = require('./paquete');
+    const { dialog } = require('electron');
+    let origen = PRUEBA && rutaPrueba ? rutaPrueba : null;
+    if (!origen) {
+      const r = await dialog.showOpenDialog(win, { title: 'Importar diseño', properties: ['openFile'], filters: [{ name: 'Diseño de Zmatrix', extensions: ['zmatrix', 'json'] }] });
+      if (r.canceled || !r.filePaths[0]) return null;
+      origen = r.filePaths[0];
+    }
+    const { diseno, nombre } = paquete.importar(origen, MOTOR_DIR);
+    const n = nombreLibre(nombre);
+    fs.writeFileSync(rutaDiseno(n), JSON.stringify(diseno, null, 2));
+    registro.registrar('INFO', 'app', 'diseno importado: ' + n);
+    return n;
+  });
+  ipcMain.handle('app:diagnostico', async () => {
+    const archivo = await crearDiagnostico();
+    if (!PRUEBA) shell.showItemInFolder(archivo);
+    return archivo;
+  });
+  ipcMain.handle('app:abrirRegistro', () => { const r = registro.rutaRegistro(); if (r) shell.showItemInFolder(r); return r; });
+  ipcMain.handle('ajustes:inicioWindows', async (_e, activo) => { await ponerInicioWindows(!!activo); return inicioWindows; });
+  ipcMain.handle('app:info', () => ({ version: app.getVersion(), motorDir: MOTOR_DIR, lcd: config.lcd, ultimoDiseno: config.ultimoDiseno, estado: ultimoEstado, audio: captura ? captura.estado : null }));
+  // URL file:// de un medio del diseno (para verlo en la app, p. ej. al recortar un video)
+  ipcMain.handle('media:url', (_e, ruta) => {
+    if (typeof ruta !== 'string' || !ruta) return null;
+    const abs = path.isAbsolute(ruta) ? ruta : path.join(MOTOR_DIR, ruta);
+    return fs.existsSync(abs) ? require('url').pathToFileURL(abs).href : null;
+  });
+  ipcMain.handle('media:elegir', async (_e, tipo) => {
+    const filtros = {
+      imagen: [{ name: 'Imágenes', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
+      video: [{ name: 'Videos y GIF', extensions: ['mp4', 'mkv', 'webm', 'mov', 'avi', 'gif'] }],
+    }[tipo] || [];
+    const r = await dialog.showOpenDialog(win, { title: 'Elegir archivo', properties: ['openFile'], filters: filtros });
+    if (r.canceled || !r.filePaths[0]) return null;
+    // dentro de la carpeta del motor se guarda relativa (el diseño sigue funcionando si mueves todo)
+    const rel = path.relative(MOTOR_DIR, r.filePaths[0]);
+    return rel.startsWith('..') || path.isAbsolute(rel) ? r.filePaths[0] : rel.split(path.sep).join('/');
+  });
+}
+
+/* ---------- iniciar con Windows ----------
+ * Una tarea programada "Zmatrix" al iniciar sesion, con privilegios altos: asi arranca como
+ * administrador (sensores y FPS) sin preguntar cada vez. Sin limite de tiempo y tambien con bateria.
+ * Crearla o borrarla necesita que Zmatrix corra como administrador (Zmatrix.vbs ya lo hace).
+ */
+const TAREA = 'Zmatrix';
+const esWindows = process.platform === 'win32';
+const schtasks = (args) => new Promise((ok) => execFile('schtasks.exe', args, { windowsHide: true }, (err, stdout, stderr) => ok({ err, salida: String(stdout || '') + String(stderr || '') })));
+let inicioWindows = false;
+async function leerInicioWindows() {
+  if (!esWindows) return false;
+  const r = await schtasks(['/Query', '/TN', TAREA]);
+  inicioWindows = !r.err;
+  return inicioWindows;
+}
+const xmlEsc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+function xmlTarea() {
+  const usuario = `${process.env.USERDOMAIN || os.hostname()}\\${os.userInfo().username}`;
+  const dir = app.getAppPath();
+  return `<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo><Description>Zmatrix: pantalla LCD de la MasterLiquid al iniciar sesion (icono en la bandeja)</Description></RegistrationInfo>
+  <Triggers><LogonTrigger><Enabled>true</Enabled><UserId>${xmlEsc(usuario)}</UserId><Delay>PT10S</Delay></LogonTrigger></Triggers>
+  <Principals><Principal id="Author"><UserId>${xmlEsc(usuario)}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals>
+  <Settings>
+    <MultipleInstancesPolicy>Parallel</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <AllowHardTerminate>true</AllowHardTerminate>
+    <StartWhenAvailable>false</StartWhenAvailable>
+    <IdleSettings><StopOnIdleEnd>false</StopOnIdleEnd><RestartOnIdle>false</RestartOnIdle></IdleSettings>
+    <Priority>5</Priority>
+  </Settings>
+  <Actions Context="Author"><Exec>
+    <Command>"${xmlEsc(process.execPath)}"</Command>
+    <Arguments>"${xmlEsc(dir)}" --bandeja</Arguments>
+    <WorkingDirectory>${xmlEsc(dir)}</WorkingDirectory>
+  </Exec></Actions>
+</Task>
+`;
+}
+async function ponerInicioWindows(activo, silencioso = false) {
+  if (!esWindows) { if (!silencioso) dialog.showErrorBox('Zmatrix', 'Iniciar con Windows solo funciona en Windows.'); return; }
+  let r;
+  if (activo) {
+    const tmp = path.join(app.getPath('temp'), 'zmatrix-tarea.xml');
+    fs.writeFileSync(tmp, Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(xmlTarea(), 'utf16le')])); // UTF-16 con BOM
+    r = await schtasks(['/Create', '/TN', TAREA, '/XML', tmp, '/F']);
+    try { fs.unlinkSync(tmp); } catch (_) {}
+  } else {
+    r = await schtasks(['/Delete', '/TN', TAREA, '/F']);
+  }
+  await leerInicioWindows();
+  if (r.err && !silencioso) {
+    const permiso = /acceso|access|denied|denegado/i.test(r.salida);
+    dialog.showErrorBox('Zmatrix', (activo ? 'No pude activar el inicio con Windows.' : 'No pude quitar el inicio con Windows.') +
+      (permiso ? '\n\nZmatrix debe estar abierto como administrador: ciérralo (Salir) y ábrelo con Zmatrix.vbs.' : '\n\n' + r.salida.trim()));
+  }
+  pintarBandeja();
+}
+
+/* ---------- accesos directos (Escritorio y menu Inicio) con el icono de Zmatrix ---------- */
+const ICO = path.join(app.getAppPath(), 'zmatrix.ico');
+function crearAccesos() {
+  if (!esWindows) return;
+  const dir = app.getAppPath();
+  const destinos = [
+    [path.join(app.getPath('desktop'), 'Zmatrix.lnk'), 'Zmatrix.vbs', 'Zmatrix: el LCD de la MasterLiquid desde la bandeja'],
+    [path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Zmatrix.lnk'), 'Zmatrix.vbs', 'Zmatrix: el LCD de la MasterLiquid desde la bandeja'],
+    [path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Zmatrix Studio.lnk'), 'Zmatrix Studio.vbs', 'Zmatrix Studio: editor de diseños del LCD'],
+  ];
+  const fallas = [];
+  for (const [lnk, vbs, desc] of destinos) {
+    const ok = shell.writeShortcutLink(lnk, 'create', { target: path.join(dir, vbs), cwd: dir, description: desc, icon: ICO, iconIndex: 0 });
+    if (!ok) fallas.push(lnk);
+  }
+  if (fallas.length) dialog.showErrorBox('Zmatrix', 'No pude crear:\n' + fallas.join('\n'));
+  else dialog.showMessageBox({ type: 'info', title: 'Zmatrix', message: 'Listo: «Zmatrix» en el Escritorio, y «Zmatrix» y «Zmatrix Studio» en el menú Inicio.' });
+}
+
+/* ---------- reiniciar (tras instalar un parche) ---------- */
+async function reiniciar() {
+  if (win && !win.isDestroyed() && sucio) {
+    const r = dialog.showMessageBoxSync(win, { type: 'question', buttons: ['Reiniciar sin guardar', 'Cancelar'], defaultId: 1, cancelId: 1,
+      title: 'Zmatrix', message: `«${nombreVisible()}» tiene cambios sin guardar.` });
+    if (r === 1) return;
+  }
+  const conEditor = !!(win && !win.isDestroyed());
+  const args = process.argv.slice(1).filter((a) => a !== '--bandeja' && a !== '--reinicio');
+  args.push('--reinicio');
+  if (!conEditor) args.push('--bandeja');
+  app.relaunch({ args }); // la copia nueva arranca cuando esta termina (con los mismos permisos)
+  await salir();
+}
+
+function leerMarcaEditor() {
+  const marca = path.join(app.getPath('temp'), 'zmatrix-abrir-editor.txt');
+  try { if (fs.existsSync(marca)) { fs.unlinkSync(marca); return true; } } catch (_) {}
+  return false;
+}
+
+/* ---------- icono de la bandeja ---------- */
+function icono() {
+  if (esWindows) { const ico = nativeImage.createFromPath(ICO); if (!ico.isEmpty()) return ico; }
+  const img = nativeImage.createFromPath(path.join(__dirname, 'icono.png'));
+  return img.isEmpty() ? img : img.resize({ width: 16, height: 16 });
+}
+function nombreVisible() { return config.ultimoDiseno || '—'; }
+function pintarBandeja() {
+  if (!bandeja || cerrando || bandeja.isDestroyed()) return;
+  const disenos = listarDisenos();
+  const estado = !config.lcd ? 'LCD libre' : ultimoEstado && ultimoEstado.usb === 'conectado' ? 'enviando' : 'buscando el LCD';
+  bandeja.setToolTip(`Zmatrix · ${nombreVisible()} · ${estado}`);
+  bandeja.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Abrir Zmatrix', click: abrirEditor },
+    { type: 'separator' },
+    { label: 'Diseño en el LCD', submenu: disenos.map((n) => ({ label: n, type: 'radio', checked: n === config.ultimoDiseno, click: () => usarDiseno(n) })) },
+    { label: 'Mostrar en el LCD', type: 'checkbox', checked: !!config.lcd, click: (it) => ponerLcd(it.checked) },
+    { label: 'Cambio automático de diseño', type: 'checkbox', checked: !!config.auto.activo, enabled: (config.auto.reglas || []).length > 0,
+      click: (it) => { config.auto.activo = it.checked; if (!config.auto.predeterminado) config.auto.predeterminado = config.ultimoDiseno; guardarConfig(); revisarAudio(); aplicarAuto(); enviarVentana('auto:config', config.auto); pintarBandeja(); } },
+    { type: 'separator' },
+    { label: 'Iniciar con Windows', type: 'checkbox', checked: inicioWindows, enabled: esWindows, click: (it) => ponerInicioWindows(it.checked) },
+    { label: 'Crear accesos directos (Escritorio e Inicio)', enabled: esWindows, click: crearAccesos },
+    { label: 'Reiniciar Zmatrix (tras instalar un parche)', click: reiniciar },
+    { label: 'Salir (el LCD vuelve a su logo)', click: salir },
+  ]));
+}
+// Cambiar el diseno desde la bandeja: si el editor esta abierto, que lo abra el (pregunta si hay cambios)
+function usarDiseno(nombre) {
+  if (config.auto.activo) { config.auto.predeterminado = nombre; guardarConfig(); } // elegido a mano: es el "normal"
+  if (win && !win.isDestroyed()) { enviarVentana('bandeja:abrir', nombre); win.show(); win.focus(); return; }
+  try {
+    motor.diseno(leerDiseno(nombre));
+    config.ultimoDiseno = nombre;
+    guardarConfig();
+    marcarActivo(nombre);
+  } catch (e) { dialog.showErrorBox('Zmatrix', 'No pude abrir «' + nombre + '»: ' + e.message); }
+  pintarBandeja();
+}
+function ponerLcd(activo) {
+  config.lcd = !!activo;
+  guardarConfig();
+  if (motor) motor.lcd(config.lcd);
+  enviarVentana('bandeja:lcd', config.lcd);
+  pintarBandeja();
+}
+
+/* ---------- ventana del editor ---------- */
+async function abrirEditor() {
+  if (PRUEBA && !PRUEBA.guion) console.log('PRUEBA editor abierto');
+  if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); return; }
+  win = new BrowserWindow({
+    width: 1440, height: 900, minWidth: 1000, minHeight: 680,
+    backgroundColor: '#0B0C0F', title: 'Zmatrix Studio', show: true, icon: path.join(__dirname, 'icono.png'),
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  const w = win;
+  registrarConsola(w.webContents, 'editor');
+  // La vista previa cuesta CPU (cuadros JPEG a la ventana): se pausa minimizada y baja sin foco
+  const previa = () => {
+    if (!motor || w.isDestroyed()) return;
+    if (w.isMinimized() || !w.isVisible()) motor.previa(false);
+    else motor.previa(true, w.isFocused() ? (config.ajustes.previaFps || 15) : 5);
+  };
+  for (const ev of ['minimize', 'restore', 'hide', 'show', 'focus', 'blur']) w.on(ev, previa);
+  w.on('close', (ev) => {
+    if (!sucio || PRUEBA) return;
+    const r = dialog.showMessageBoxSync(w, { type: 'question', buttons: ['Cerrar sin guardar', 'Cancelar'], defaultId: 1, cancelId: 1,
+      title: 'Zmatrix Studio', message: `«${nombreVisible()}» tiene cambios sin guardar.`, detail: 'Si cierras, el LCD vuelve a mostrar la versión guardada.' });
+    if (r === 1) ev.preventDefault();
+  });
+  w.on('closed', () => {
+    if (win === w) win = null;
+    if (!motor || cerrando) return; // al salir o reiniciar no hay nada que restaurar
+    motor.previa(false);
+    motor.ocultarPrevia && motor.ocultarPrevia(null);
+    // el LCD vuelve al diseno guardado (sin las ediciones que no se guardaron)
+    if (sucio) { try { motor.diseno(leerDiseno(config.ultimoDiseno)); } catch (_) {} }
+    sucio = false;
+    pintarBandeja();
+  });
+  motor.previa(true, config.ajustes.previaFps || 15);
+  await w.loadFile(path.join(__dirname, 'ui', 'index.html'));
+  // version visible en la barra de la ventana (para saber que parches estan instalados)
+  let vMotor = '?';
+  try { vMotor = require('zmatrix-engine/package.json').version; } catch (_) {}
+  w.setTitle(`Zmatrix Studio ${app.getVersion()} · motor ${vMotor}`);
+  w.on('page-title-updated', (ev) => ev.preventDefault());
+  if (PRUEBA && PRUEBA.guion) require('./prueba').correr(w, PRUEBA).catch((e) => { console.error('PRUEBA FALLO:', e); app.exit(1); });
+}
+
+async function iniciar() {
+  leerConfig();
+  registro.registrar('INFO', 'app', `Zmatrix Studio ${app.getVersion()} · motor ${versionMotor()} · Electron ${process.versions.electron} · Windows ${os.release()} · ${process.argv.includes('--bandeja') ? 'en bandeja' : 'con ventana'}${process.argv.includes('--reinicio') ? ' (reinicio)' : ''}`);
+  if (!listarDisenos().includes(config.ultimoDiseno)) config.ultimoDiseno = listarDisenos()[0];
+  const inicial = PRUEBA && PRUEBA.diseno ? PRUEBA.diseno : config.ultimoDiseno;
+  registrarApi();
+  Menu.setApplicationMenu(null);
+  await arrancarMotor(leerDiseno(inicial));
+  crearVigiaApagado();
+  config.ultimoDiseno = inicial;
+  marcarActivo(inicial);
+  setInterval(aplicarAuto, 1000); // reglas del cambio automatico, carrusel, alertas y resumen
+  setInterval(revisarAlertas, 2000);
+  setInterval(revisarPantalla, 5000);
+  try {
+    const { powerMonitor } = require('electron');
+    powerMonitor.on('lock-screen', () => { pcBloqueada = true; revisarPantalla(); });
+    powerMonitor.on('unlock-screen', () => { pcBloqueada = false; revisarPantalla(); });
+  } catch (_) {}
+  await leerInicioWindows();
+  bandeja = new Tray(icono());
+  bandeja.on('click', abrirEditor);
+  bandeja.on('double-click', abrirEditor);
+  pintarBandeja();
+  // la tarea programada arranca siempre en la bandeja; "Zmatrix Studio.vbs" deja esta marca para abrir el editor
+  const pidioEditor = leerMarcaEditor();
+  if (!process.argv.includes('--bandeja') || pidioEditor) await abrirEditor();
+  // tareas creadas por versiones anteriores: se actualizan (p. ej. para permitir abrir el editor desde los .vbs)
+  if (inicioWindows) ponerInicioWindows(true, true);
+  if (PRUEBA && PRUEBA.reiniciar && !process.argv.includes('--reinicio')) setTimeout(reiniciar, 4000); // prueba del reinicio
+}
+
+// Una sola copia: abrir Zmatrix otra vez solo muestra el editor.
+// Al reiniciar, la copia nueva puede llegar antes de que la vieja termine: espera hasta 15 s el turno.
+async function tomarTurno() {
+  if (app.requestSingleInstanceLock()) return true;
+  if (!process.argv.includes('--reinicio')) return false;
+  for (let i = 0; i < 30; i++) {
+    await new Promise((r) => setTimeout(r, 500));
+    if (app.requestSingleInstanceLock()) return true;
+  }
+  return false;
+}
+tomarTurno().then((ok) => {
+  if (!ok) { app.quit(); return; }
+  app.on('second-instance', () => { leerMarcaEditor(); if (motor) abrirEditor(); });
+  app.whenReady().then(iniciar).catch((e) => {
+    dialog.showErrorBox('Zmatrix Studio', 'No pude iniciar: ' + e.message);
+    app.exit(1);
+  });
+});
+
+// Cerrar el editor NO cierra Zmatrix: el LCD sigue desde la bandeja (en las pruebas si se cierra)
+app.on('window-all-closed', () => { if (PRUEBA) salir(); });
+
+async function salir() {
+  if (cerrando) return;
+  cerrando = true;
+  if (trabajo) trabajo.cancelar();
+  if (captura) captura.detener();
+  try { if (motor) await motor.detener(); } catch (_) {} // libera el LCD: vuelve a su logo
+  // primero se cierra la ventana (sus eventos ya no tocan la bandeja) y al final se quita el icono
+  if (win && !win.isDestroyed()) win.destroy();
+  if (bandeja && !bandeja.isDestroyed()) bandeja.destroy();
+  bandeja = null;
+  app.exit(0);
+}
+

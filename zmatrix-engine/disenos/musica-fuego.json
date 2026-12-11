@@ -1,0 +1,52 @@
+{
+  "fps": "auto",
+  "calidad": 95,
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "Saira-Bold",
+  "fondo": {
+    "tipo": "color",
+    "color": "#000000"
+  },
+  "modoJuego": {
+    "ahorro": true,
+    "fps": 4
+  },
+  "elementos": [
+    {
+      "tipo": "musica",
+      "estilo": "fuego",
+      "x": 0,
+      "y": 150,
+      "ancho": 480,
+      "alto": 330,
+      "barras": 48,
+      "colores": [
+        "#FF2A00",
+        "#FF8A00",
+        "#FFE066"
+      ]
+    },
+    {
+      "tipo": "hora",
+      "formato": "h:mm",
+      "x": 240,
+      "y": 170,
+      "tam": 104,
+      "color": "#ffffff",
+      "brillo": {
+        "color": "#FF5A00",
+        "radio": 18
+      }
+    },
+    {
+      "tipo": "hora",
+      "formato": "ddd DD MMM",
+      "idioma": "es",
+      "x": 240,
+      "y": 210,
+      "tam": 24,
+      "color": "#FFB070"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "name": "zmatrix-engine",
+  "version": "1.7.6",
+  "description": "Motor de render y envio para el LCD MasterLiquid 360 (480x480)",
+  "main": "motor.js",
+  "license": "MIT",
+  "dependencies": {
+    "@napi-rs/canvas": "^0.1.80",
+    "ffmpeg-static": "^5.2.0",
+    "usb": "^2.14.0"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 test/test.js test/test-cadencia.js"
+  }
+}

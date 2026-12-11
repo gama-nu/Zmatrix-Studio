@@ -1,0 +1,84 @@
+{
+  "fps": "auto",
+  "calidad": 95,
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "Oxanium",
+  "fondo": {
+    "tipo": "color",
+    "color": "#030a0d"
+  },
+  "modoJuego": {
+    "ahorro": true,
+    "fps": 4
+  },
+  "peso": 700,
+  "elementos": [
+    {
+      "tipo": "particulas",
+      "estilo": "circuito",
+      "cantidad": 18,
+      "colores": [
+        "#3DE8FF",
+        "#C6FF3D"
+      ],
+      "velocidad": 1
+    },
+    {
+      "tipo": "forma",
+      "x": 100,
+      "y": 168,
+      "ancho": 280,
+      "alto": 144,
+      "esquinas": {
+        "tipo": "corte",
+        "tam": 16
+      },
+      "relleno": "#030a0d",
+      "opacidad": 0.86,
+      "borde": {
+        "color": "#3DE8FF",
+        "ancho": 1.5,
+        "opacidad": 0.7
+      }
+    },
+    {
+      "tipo": "valor",
+      "metrica": "cpuTemp",
+      "sufijo": "°C",
+      "x": 240,
+      "y": 258,
+      "tam": 64,
+      "color": "#E8FFFF",
+      "brillo": {
+        "color": "#3DE8FF",
+        "radio": 12
+      }
+    },
+    {
+      "tipo": "texto",
+      "texto": "CPU",
+      "x": 240,
+      "y": 290,
+      "tam": 16,
+      "color": "#3DE8FF"
+    },
+    {
+      "tipo": "hora",
+      "formato": "h:mm",
+      "x": 240,
+      "y": 98,
+      "tam": 44,
+      "color": "#C6FF3D"
+    },
+    {
+      "tipo": "hora",
+      "formato": "ddd DD MMM",
+      "idioma": "es",
+      "x": 240,
+      "y": 126,
+      "tam": 22,
+      "color": "#7fb59a"
+    }
+  ]
+}

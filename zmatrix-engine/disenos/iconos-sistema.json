@@ -1,0 +1,239 @@
+{
+  "fps": "auto",
+  "calidad": 95,
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "Saira-Bold",
+  "fondo": {
+    "tipo": "color",
+    "color": "#0B0C0F"
+  },
+  "modoJuego": {
+    "ahorro": true,
+    "fps": 4
+  },
+  "elementos": [
+    {
+      "tipo": "hora",
+      "formato": "h:mm",
+      "x": 240,
+      "y": 70,
+      "tam": 48,
+      "color": "#ffffff"
+    },
+    {
+      "tipo": "linea",
+      "x1": 40,
+      "y1": 96,
+      "x2": 440,
+      "y2": 96,
+      "color": "#ffffff",
+      "ancho": 1,
+      "opacidad": 0.12
+    },
+    {
+      "tipo": "icono",
+      "icono": "cpu",
+      "x": 72,
+      "y": 160,
+      "tam": 58,
+      "color": "#E8EAED",
+      "color2": "#C6FF3D",
+      "grosor": 6,
+      "animacion": "latir",
+      "metrica": "cpuUsage",
+      "velocidad": 1.2
+    },
+    {
+      "tipo": "valor",
+      "metrica": "cpuTemp",
+      "sufijo": "°C",
+      "x": 112,
+      "y": 176,
+      "tam": 40,
+      "alinear": "left",
+      "color": "#ffffff",
+      "tamSufijo": 18
+    },
+    {
+      "tipo": "texto",
+      "texto": "CPU",
+      "x": 114,
+      "y": 138,
+      "tam": 13,
+      "alinear": "left",
+      "color": "#8B919C"
+    },
+    {
+      "tipo": "icono",
+      "icono": "gpu",
+      "x": 296,
+      "y": 160,
+      "tam": 58,
+      "color": "#E8EAED",
+      "color2": "#3DE8FF",
+      "grosor": 6,
+      "animacion": "girar",
+      "metrica": "gpuUsage",
+      "velocidad": 2
+    },
+    {
+      "tipo": "valor",
+      "metrica": "gpuTemp",
+      "sufijo": "°C",
+      "x": 336,
+      "y": 176,
+      "tam": 40,
+      "alinear": "left",
+      "color": "#ffffff",
+      "tamSufijo": 18
+    },
+    {
+      "tipo": "texto",
+      "texto": "GPU",
+      "x": 338,
+      "y": 138,
+      "tam": 13,
+      "alinear": "left",
+      "color": "#8B919C"
+    },
+    {
+      "tipo": "icono",
+      "icono": "ventilador",
+      "x": 72,
+      "y": 268,
+      "tam": 58,
+      "color": "#E8EAED",
+      "color2": "#C6FF3D",
+      "grosor": 6,
+      "animacion": "girar",
+      "metrica": "cpuFan",
+      "min": 0,
+      "max": 2000,
+      "velocidad": 3
+    },
+    {
+      "tipo": "valor",
+      "metrica": "cpuFan",
+      "sufijo": " RPM",
+      "x": 112,
+      "y": 284,
+      "tam": 34,
+      "alinear": "left",
+      "color": "#ffffff",
+      "tamSufijo": 15
+    },
+    {
+      "tipo": "texto",
+      "texto": "VENTILADOR",
+      "x": 114,
+      "y": 246,
+      "tam": 13,
+      "alinear": "left",
+      "color": "#8B919C"
+    },
+    {
+      "tipo": "icono",
+      "icono": "bomba",
+      "x": 296,
+      "y": 268,
+      "tam": 58,
+      "color": "#E8EAED",
+      "color2": "#3DE8FF",
+      "grosor": 6,
+      "animacion": "girar",
+      "metrica": "pumpFan",
+      "min": 0,
+      "max": 3000,
+      "velocidad": 3
+    },
+    {
+      "tipo": "valor",
+      "metrica": "pumpFan",
+      "sufijo": " RPM",
+      "x": 336,
+      "y": 284,
+      "tam": 34,
+      "alinear": "left",
+      "color": "#ffffff",
+      "tamSufijo": 15
+    },
+    {
+      "tipo": "texto",
+      "texto": "BOMBA",
+      "x": 338,
+      "y": 246,
+      "tam": 13,
+      "alinear": "left",
+      "color": "#8B919C"
+    },
+    {
+      "tipo": "icono",
+      "icono": "termometro",
+      "x": 72,
+      "y": 376,
+      "tam": 58,
+      "color": "#E8EAED",
+      "color2": "#FF7A3D",
+      "grosor": 6,
+      "animacion": "llenar",
+      "metrica": "cpuTemp",
+      "min": 30,
+      "max": 90
+    },
+    {
+      "tipo": "valor",
+      "metrica": "cpuTemp",
+      "sufijo": "°C",
+      "x": 112,
+      "y": 392,
+      "tam": 40,
+      "alinear": "left",
+      "color": "#ffffff",
+      "tamSufijo": 18
+    },
+    {
+      "tipo": "texto",
+      "texto": "TEMPERATURA",
+      "x": 114,
+      "y": 354,
+      "tam": 13,
+      "alinear": "left",
+      "color": "#8B919C"
+    },
+    {
+      "tipo": "icono",
+      "icono": "ram",
+      "x": 296,
+      "y": 376,
+      "tam": 58,
+      "color": "#E8EAED",
+      "color2": "#B05CFF",
+      "grosor": 6,
+      "animacion": "llenar",
+      "metrica": "ramUsage",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "tipo": "valor",
+      "metrica": "ramUsage",
+      "sufijo": "%",
+      "x": 336,
+      "y": 392,
+      "tam": 40,
+      "alinear": "left",
+      "color": "#ffffff",
+      "tamSufijo": 18
+    },
+    {
+      "tipo": "texto",
+      "texto": "MEMORIA",
+      "x": 338,
+      "y": 354,
+      "tam": 13,
+      "alinear": "left",
+      "color": "#8B919C"
+    }
+  ]
+}

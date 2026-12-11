@@ -1,0 +1,161 @@
+{
+  "fps": "auto",
+  "calidad": 95,
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "Teko",
+  "fondo": {
+    "tipo": "color",
+    "color": "#060708"
+  },
+  "elementos": [
+    {
+      "tipo": "forma",
+      "x": 16,
+      "y": 20,
+      "ancho": 448,
+      "alto": 140,
+      "relleno": "rgba(255,255,255,0.045)",
+      "esquinas": {
+        "tipo": "redonda",
+        "tam": 20
+      }
+    },
+    {
+      "tipo": "icono",
+      "icono": "ventilador",
+      "x": 86,
+      "y": 90,
+      "tam": 96,
+      "color": "#E8EAED",
+      "color2": "#C6FF3D",
+      "grosor": 7,
+      "animacion": "girar",
+      "metrica": "cpuFan",
+      "min": 0,
+      "max": 2000,
+      "velocidad": 1.5
+    },
+    {
+      "tipo": "texto",
+      "texto": "VENT. CPU",
+      "x": 160,
+      "y": 64,
+      "tam": 28,
+      "color": "#C6FF3D",
+      "alinear": "left"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "cpuFan",
+      "sufijo": " RPM",
+      "x": 160,
+      "y": 138,
+      "tam": 80,
+      "color": "#FFFFFF",
+      "alinear": "left",
+      "tamSufijo": 30,
+      "colorSufijo": "#8B919C"
+    },
+    {
+      "tipo": "forma",
+      "x": 16,
+      "y": 172,
+      "ancho": 448,
+      "alto": 140,
+      "relleno": "rgba(255,255,255,0.045)",
+      "esquinas": {
+        "tipo": "redonda",
+        "tam": 20
+      }
+    },
+    {
+      "tipo": "icono",
+      "icono": "bomba",
+      "x": 86,
+      "y": 242,
+      "tam": 96,
+      "color": "#E8EAED",
+      "color2": "#3DE8FF",
+      "grosor": 7,
+      "animacion": "latir",
+      "metrica": "pumpFan",
+      "min": 0,
+      "max": 3500,
+      "velocidad": 1.5
+    },
+    {
+      "tipo": "texto",
+      "texto": "BOMBA",
+      "x": 160,
+      "y": 216,
+      "tam": 28,
+      "color": "#3DE8FF",
+      "alinear": "left"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "pumpFan",
+      "sufijo": " RPM",
+      "x": 160,
+      "y": 290,
+      "tam": 80,
+      "color": "#FFFFFF",
+      "alinear": "left",
+      "tamSufijo": 30,
+      "colorSufijo": "#8B919C"
+    },
+    {
+      "tipo": "forma",
+      "x": 16,
+      "y": 324,
+      "ancho": 448,
+      "alto": 140,
+      "relleno": "rgba(255,255,255,0.045)",
+      "esquinas": {
+        "tipo": "redonda",
+        "tam": 20
+      }
+    },
+    {
+      "tipo": "icono",
+      "icono": "ventilador",
+      "x": 86,
+      "y": 394,
+      "tam": 96,
+      "color": "#E8EAED",
+      "color2": "#FF8A3D",
+      "grosor": 7,
+      "animacion": "girar",
+      "metrica": "gpuFan",
+      "min": 0,
+      "max": 3000,
+      "velocidad": 1.5
+    },
+    {
+      "tipo": "texto",
+      "texto": "VENT. GPU",
+      "x": 160,
+      "y": 368,
+      "tam": 28,
+      "color": "#FF8A3D",
+      "alinear": "left"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "gpuFan",
+      "sufijo": " RPM",
+      "x": 160,
+      "y": 442,
+      "tam": 80,
+      "color": "#FFFFFF",
+      "alinear": "left",
+      "tamSufijo": 30,
+      "colorSufijo": "#8B919C"
+    }
+  ],
+  "modoJuego": {
+    "ahorro": true,
+    "fps": 5
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "fps": "auto",
+  "calidad": 95,
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "Teko",
+  "fondo": {
+    "tipo": "color",
+    "color": "#090403"
+  },
+  "elementos": [
+    {
+      "tipo": "arco",
+      "metrica": "cpuTemp",
+      "x": 240,
+      "y": 210,
+      "radio": 170,
+      "grosor": 30,
+      "inicio": 135,
+      "fin": 405,
+      "color": [
+        "#FFC23D",
+        "#FF7A1A",
+        "#FF2A3D"
+      ],
+      "colorFondo": "rgba(255,255,255,0.08)",
+      "extremos": "round",
+      "min": 30,
+      "max": 95,
+      "brillo": {
+        "color": "rgba(255,122,26,0.5)",
+        "radio": 16
+      }
+    },
+    {
+      "tipo": "texto",
+      "texto": "CPU",
+      "x": 240,
+      "y": 120,
+      "tam": 44,
+      "color": "#FF8A3D"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "cpuTemp",
+      "sufijo": "°",
+      "x": 240,
+      "y": 268,
+      "tam": 160,
+      "color": "#FFFFFF",
+      "tamSufijo": 160
+    },
+    {
+      "tipo": "texto",
+      "texto": "USO",
+      "x": 120,
+      "y": 402,
+      "tam": 30,
+      "color": "#8C7A6B"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "cpuUsage",
+      "sufijo": "%",
+      "x": 120,
+      "y": 462,
+      "tam": 74,
+      "color": "#FFFFFF",
+      "tamSufijo": 40
+    },
+    {
+      "tipo": "texto",
+      "texto": "RELOJ",
+      "x": 360,
+      "y": 402,
+      "tam": 30,
+      "color": "#8C7A6B"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "cpuFreq",
+      "sufijo": "GHz",
+      "x": 360,
+      "y": 462,
+      "tam": 74,
+      "color": "#FFFFFF",
+      "tamSufijo": 34,
+      "decimales": 1
+    }
+  ],
+  "modoJuego": {
+    "ahorro": true,
+    "fps": 5
+  }
+}

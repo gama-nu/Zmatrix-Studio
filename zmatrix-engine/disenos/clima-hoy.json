@@ -1,0 +1,139 @@
+{
+  "fps": "auto",
+  "calidad": 95,
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "Teko",
+  "fondo": {
+    "tipo": "color",
+    "color": "#0A1628"
+  },
+  "elementos": [
+    {
+      "tipo": "forma",
+      "x": 0,
+      "y": 0,
+      "ancho": 480,
+      "alto": 480,
+      "relleno": [
+        "#1B3A66",
+        "#0A1628"
+      ]
+    },
+    {
+      "tipo": "hora",
+      "formato": "HH:mm",
+      "x": 240,
+      "y": 96,
+      "tam": 96,
+      "color": "#FFFFFF"
+    },
+    {
+      "tipo": "hora",
+      "formato": "dddd DD MMM",
+      "x": 240,
+      "y": 136,
+      "tam": 32,
+      "color": "#9FB6D6",
+      "idioma": "es"
+    },
+    {
+      "tipo": "clima",
+      "x": 140,
+      "y": 256,
+      "tam": 170,
+      "color": "#FFFFFF",
+      "color2": "#FFC23D"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "climaTemp",
+      "sufijo": "°",
+      "x": 350,
+      "y": 300,
+      "tam": 130,
+      "color": "#FFFFFF",
+      "tamSufijo": 130
+    },
+    {
+      "tipo": "clima",
+      "mostrar": "texto",
+      "x": 240,
+      "y": 372,
+      "tam": 40,
+      "color": "#DDE8F7"
+    },
+    {
+      "tipo": "texto",
+      "texto": "MÁX",
+      "x": 90,
+      "y": 420,
+      "tam": 24,
+      "color": "#9FB6D6"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "climaMax",
+      "sufijo": "°",
+      "x": 90,
+      "y": 462,
+      "tam": 46,
+      "color": "#FFFFFF",
+      "tamSufijo": 46
+    },
+    {
+      "tipo": "texto",
+      "texto": "MÍN",
+      "x": 200,
+      "y": 420,
+      "tam": 24,
+      "color": "#9FB6D6"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "climaMin",
+      "sufijo": "°",
+      "x": 200,
+      "y": 462,
+      "tam": 46,
+      "color": "#FFFFFF",
+      "tamSufijo": 46
+    },
+    {
+      "tipo": "texto",
+      "texto": "LLUVIA",
+      "x": 330,
+      "y": 420,
+      "tam": 24,
+      "color": "#9FB6D6"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "climaLluvia",
+      "sufijo": "%",
+      "x": 330,
+      "y": 462,
+      "tam": 46,
+      "color": "#FFFFFF",
+      "tamSufijo": 26
+    },
+    {
+      "tipo": "texto",
+      "texto": "HUM.",
+      "x": 430,
+      "y": 420,
+      "tam": 24,
+      "color": "#9FB6D6"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "climaHumedad",
+      "sufijo": "%",
+      "x": 430,
+      "y": 462,
+      "tam": 46,
+      "color": "#FFFFFF",
+      "tamSufijo": 26
+    }
+  ]
+}

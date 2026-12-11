@@ -1,0 +1,44 @@
+{
+  "fps": "auto",
+  "calidad": 95,
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "Saira-Bold",
+  "fondo": {
+    "tipo": "color",
+    "color": "#060a12"
+  },
+  "modoJuego": {
+    "ahorro": true,
+    "fps": 4
+  },
+  "elementos": [
+    {
+      "tipo": "particulas",
+      "estilo": "lluvia",
+      "cantidad": 110,
+      "colores": [
+        "#7c99c2",
+        "#b9cde8"
+      ],
+      "velocidad": 1
+    },
+    {
+      "tipo": "hora",
+      "formato": "h:mm",
+      "x": 240,
+      "y": 250,
+      "tam": 100,
+      "color": "#E6EEF9"
+    },
+    {
+      "tipo": "hora",
+      "formato": "ddd DD MMM",
+      "idioma": "es",
+      "x": 240,
+      "y": 290,
+      "tam": 22,
+      "color": "#8ea3c2"
+    }
+  ]
+}

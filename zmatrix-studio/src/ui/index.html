@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; media-src 'self' file: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'">
+<title>Zmatrix Studio</title>
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+<div id="app">
+
+<header class="barra">
+  <div class="marca">
+    <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="1" width="24" height="24" rx="6" fill="none" stroke="currentColor" stroke-width="2"></rect><path d="M8 8h10L8 18h10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+    <span class="logo">ZMATRIX</span><span class="logo2">Studio</span>
+  </div>
+  <nav class="pestanas" role="tablist" aria-label="Secciones">
+    <button role="tab" id="tabInicio" data-vista="inicio" aria-selected="true">Inicio</button>
+    <button role="tab" id="tabEditor" data-vista="editor" aria-selected="false">Editor</button>
+    <button role="tab" id="tabAjustes" data-vista="ajustes" aria-selected="false">Ajustes</button>
+    <button role="tab" id="tabAyuda" data-vista="ayuda" aria-selected="false" title="Atajos y ayuda (? o F1)">Ayuda</button>
+  </nav>
+  <label class="oculto" for="selDiseno">Diseño</label>
+  <select id="selDiseno" class="control solo-editor"></select>
+  <div class="menu-cont solo-editor">
+    <button id="btnMenu" class="icono" aria-label="Opciones de diseños" title="Nuevo, cargar, exportar, borrar…" aria-haspopup="menu" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3" cy="8" r="1.4" fill="currentColor"></circle><circle cx="8" cy="8" r="1.4" fill="currentColor"></circle><circle cx="13" cy="8" r="1.4" fill="currentColor"></circle></svg></button>
+    <div id="menu" class="menu" role="menu" hidden>
+      <button role="menuitem" data-accion="nuevo">Nuevo diseño…</button>
+      <button role="menuitem" data-accion="cargar">Cargar desde archivo…</button>
+      <button role="menuitem" data-accion="guardarComo">Guardar como…</button>
+      <button role="menuitem" data-accion="exportar">Exportar a archivo…</button>
+      <button role="menuitem" data-accion="carpeta">Abrir carpeta de diseños</button>
+      <hr>
+      <button role="menuitem" data-accion="borrar" class="peligro">Borrar este diseño…</button>
+    </div>
+  </div>
+  <span id="sucio" class="sucio" title="Cambios sin guardar" hidden>●</span>
+  <div class="relleno"></div>
+  <div id="pildora" class="pildora"><span id="punto" class="punto"></span><span id="estadoTxt">Iniciando…</span></div>
+  <div class="relleno"></div>
+  <button id="btnDeshacer" class="icono solo-editor" aria-label="Deshacer (Ctrl+Z)" title="Deshacer (Ctrl+Z)"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 4L2 7l3 3M2.5 7H10a4 4 0 010 8H8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg></button>
+  <button id="btnRehacer" class="icono solo-editor" aria-label="Rehacer (Ctrl+Y)" title="Rehacer (Ctrl+Y)"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M11 4l3 3-3 3M13.5 7H6a4 4 0 000 8h2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg></button>
+  <button id="btnGuardarComo" class="control solo-editor">Guardar como…</button>
+  <button id="btnGuardar" class="control solo-editor">Guardar</button>
+  <button id="btnLcd" class="principal" aria-pressed="true"><span class="anillo"></span><span id="btnLcdTxt">En vivo en el LCD</span></button>
+</header>
+
+<div id="vistaInicio" class="vista vista-inicio" role="tabpanel" aria-labelledby="tabInicio"></div>
+<div id="vistaAjustes" class="vista vista-ajustes" role="tabpanel" aria-labelledby="tabAjustes" hidden></div>
+<div id="vistaAyuda" class="vista vista-ajustes" role="tabpanel" aria-labelledby="tabAyuda" hidden></div>
+<div class="cuerpo vista" id="vistaEditor" role="tabpanel" aria-labelledby="tabEditor" hidden>
+  <aside class="izq">
+    <div class="titulo-panel"><h2>CAPAS</h2><span id="numCapas" class="mono tenue"></span></div>
+    <button id="capaDiseno" class="capa-diseno">Diseño y fondo</button>
+    <ul id="capas" class="capas"></ul>
+    <div class="agregar">
+      <h2>AGREGAR</h2>
+      <div id="paleta" class="paleta"></div>
+    </div>
+  </aside>
+
+  <main class="centro">
+    <div class="herramientas">
+      <span class="mono tenue">480 × 480</span>
+      <div class="relleno"></div>
+      <span class="tenue">Arrastra para mover (Alt: copia · Ctrl: sin guías) · Esquinas: tamaño · Flechas: 1 px · <kbd>?</kbd> todos los atajos</span>
+    </div>
+    <div class="escenario">
+      <div class="bisel">
+        <div id="lcd" class="lcd">
+          <img id="previa" alt="Vista previa de la pantalla LCD" draggable="false">
+        <div id="fantasmas" class="fantasmas" hidden></div>
+        <div id="subcajas" class="subcajas"></div>
+        <div id="marco" class="marco" hidden></div>
+          <div id="guiaV" class="guia v" hidden></div>
+          <div id="guiaH" class="guia h" hidden></div>
+          <div id="caja" class="caja" hidden><span id="cajaTxt" class="caja-txt"></span><i class="tir nw"></i><i class="tir ne"></i><i class="tir sw"></i><i class="tir se"></i></div>
+        </div>
+      </div>
+    </div>
+    <footer class="pie">
+      <span class="chip"><span id="cFps" class="punto"></span><span id="tFps">— fps</span></span>
+      <span class="chip"><span class="punto gris"></span><span id="tKb">— KB</span></span>
+      <span class="chip"><span id="cReg" class="punto"></span><span id="tReg">±— ms</span></span>
+      <span class="chip" id="chipModo"><span id="cModo" class="punto gris"></span><span id="tModo">Normal</span></span>
+      <span class="chip"><span class="punto gris"></span><span id="tMem">— MB</span></span>
+      <span class="chip" title="CPU que usa el motor (100 % = un núcleo) · cuadros iguales al anterior que se reenvían sin volver a comprimirlos"><span class="punto gris"></span><span id="tCpu">CPU —</span></span>
+      <span class="chip" id="chipAudio" hidden title=""><span id="cAudio" class="punto gris"></span><span id="tAudio"></span></span>
+      <span class="chip" id="chipVideo" hidden title=""><span id="cVideo" class="punto gris"></span><span id="tVideo"></span></span>
+      <div class="relleno"></div>
+      <label for="brillo" class="tenue">Brillo</label>
+      <input id="brillo" type="range" min="0" max="100" step="5">
+      <span id="tBrillo" class="mono ancho-num">100%</span>
+      <button id="btnRotar" class="control mono" aria-label="Rotar 90 grados" title="Rotar 90°">⟳ <span id="tRot">0°</span></button>
+    </footer>
+  </main>
+
+  <aside class="der">
+    <div id="inspector" class="inspector"></div>
+  </aside>
+</div>
+
+<div id="modal" class="modal" hidden>
+  <form id="modalForm" class="modal-caja">
+    <label id="modalTxt" for="modalInput"></label>
+    <input id="modalInput" class="control" autocomplete="off">
+    <p id="modalError" class="error-txt"></p>
+    <div class="modal-botones"><button type="button" id="modalNo" class="control">Cancelar</button><button type="submit" id="modalSi" class="principal">Aceptar</button></div>
+  </form>
+</div>
+<div id="modalEstilo" class="modal" hidden>
+  <div class="modal-caja estilo" role="dialog" aria-modal="true" aria-labelledby="modalEstiloTit">
+    <h2 id="modalEstiloTit">Pegar estilo</h2>
+    <p id="modalEstiloTxt" class="nota"></p>
+    <div id="modalEstiloLista" class="lista-estilo"></div>
+    <div class="modal-botones"><button type="button" id="modalEstiloNo" class="control">Cancelar</button><button type="button" id="modalEstiloSi" class="principal">Pegar</button></div>
+  </div>
+</div>
+<div id="aviso" class="aviso" hidden></div>
+<datalist id="listaSensores"></datalist>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

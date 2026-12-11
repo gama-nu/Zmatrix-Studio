@@ -1,0 +1,58 @@
+{
+  "fps": "auto",
+  "calidad": 95,
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "Orbitron",
+  "fondo": {
+    "tipo": "color",
+    "color": "#050505"
+  },
+  "modoJuego": {
+    "ahorro": true,
+    "fps": 4
+  },
+  "elementos": [
+    {
+      "tipo": "hora",
+      "formato": "h:mm",
+      "x": 240,
+      "y": 118,
+      "tam": 70,
+      "color": "#FFE23D",
+      "fuente": "Orbitron",
+      "peso": 900,
+      "brillo": {
+        "color": "#FF8A00",
+        "radio": 14
+      }
+    },
+    {
+      "tipo": "hora",
+      "formato": "ddd DD MMM",
+      "idioma": "es",
+      "x": 240,
+      "y": 152,
+      "tam": 24,
+      "color": "#9a8a50",
+      "fuente": "Orbitron"
+    },
+    {
+      "tipo": "musica",
+      "estilo": "led",
+      "x": 36,
+      "y": 190,
+      "ancho": 408,
+      "alto": 250,
+      "barras": 16,
+      "segmentos": 16,
+      "separacion": 5,
+      "colores": [
+        "#3DFF6E",
+        "#FFE23D",
+        "#FF3D3D"
+      ],
+      "brillo": 6
+    }
+  ]
+}

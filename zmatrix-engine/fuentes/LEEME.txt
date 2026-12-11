@@ -1,0 +1,5 @@
+Pon aqui tus fuentes .ttf o .otf.
+Se usan con "fuente": "NombreDelArchivo" (sin la extension) en los disenos.
+Ejemplo: fuentes\Montserrat-Bold.ttf  ->  "fuente": "Montserrat-Bold"
+
+No se incluyen fuentes: usa solo las que tengas licencia para usar.

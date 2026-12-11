@@ -1,0 +1,142 @@
+{
+  "fps": "auto",
+  "calidad": 95,
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "Teko",
+  "fondo": {
+    "tipo": "color",
+    "color": "#1A0000"
+  },
+  "elementos": [
+    {
+      "tipo": "forma",
+      "x": 0,
+      "y": 0,
+      "ancho": 480,
+      "alto": 480,
+      "relleno": [
+        "#4A0000",
+        "#120000"
+      ]
+    },
+    {
+      "tipo": "forma",
+      "x": 12,
+      "y": 12,
+      "ancho": 456,
+      "alto": 456,
+      "esquinas": {
+        "tipo": "redonda",
+        "tam": 24
+      },
+      "borde": {
+        "color": "#FF2A3D",
+        "ancho": 6,
+        "opacidad": 1
+      }
+    },
+    {
+      "tipo": "icono",
+      "icono": "termometro",
+      "x": 240,
+      "y": 72,
+      "tam": 96,
+      "color": "#FFFFFF",
+      "color2": "#FF2A3D",
+      "grosor": 7,
+      "animacion": "parpadear",
+      "velocidad": 2
+    },
+    {
+      "tipo": "texto",
+      "texto": "¡TEMPERATURA ALTA!",
+      "x": 240,
+      "y": 157,
+      "tam": 46,
+      "color": "#FFFFFF"
+    },
+    {
+      "tipo": "texto",
+      "texto": "CPU",
+      "x": 113,
+      "y": 233.5,
+      "tam": 34,
+      "color": "#FF8A8A"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "cpuTemp",
+      "sufijo": "°",
+      "x": 120,
+      "y": 331.5,
+      "tam": 130,
+      "color": "#FFFFFF",
+      "tamSufijo": 130,
+      "coloresValor": [
+        {
+          "desde": 70,
+          "color": "#FFC23D"
+        },
+        {
+          "desde": 85,
+          "color": "#FF2A3D"
+        }
+      ]
+    },
+    {
+      "tipo": "texto",
+      "texto": "GPU",
+      "x": 367,
+      "y": 233.5,
+      "tam": 34,
+      "color": "#FF8A8A"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "gpuTemp",
+      "sufijo": "°",
+      "x": 375,
+      "y": 331.5,
+      "tam": 130,
+      "color": "#FFFFFF",
+      "tamSufijo": 130,
+      "coloresValor": [
+        {
+          "desde": 70,
+          "color": "#FFC23D"
+        },
+        {
+          "desde": 85,
+          "color": "#FF2A3D"
+        }
+      ]
+    },
+    {
+      "tipo": "texto",
+      "texto": "Revisa la ventilación o baja la carga",
+      "x": 240,
+      "y": 197.5,
+      "tam": 44,
+      "color": "#FFB3B3"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "cpuUsage",
+      "sufijo": "%",
+      "x": 120,
+      "y": 436,
+      "tam": 130,
+      "color": "#ffffff"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "gpuUsage",
+      "sufijo": "%",
+      "x": 367,
+      "y": 436,
+      "tam": 130,
+      "color": "#ffffff"
+    }
+  ]
+}

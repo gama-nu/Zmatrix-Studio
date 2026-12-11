@@ -1,0 +1,45 @@
+{
+  "calidad": 100,
+  "fps": 24,
+  "fpsEstatico": 24,
+  "brillo": 100,
+  "angulo": 0,
+  "sensores": {
+    "origen": "auto"
+  },
+  "fondo": {
+    "tipo": "color",
+    "color": "#07080A"
+  },
+  "elementos": [
+    {
+      "tipo": "particulas",
+      "estilo": "geometria",
+      "colores": [
+        "#B18CFF",
+        "#3DE8FF",
+        "#C6FF3D"
+      ],
+      "cantidad": 8
+    },
+    {
+      "tipo": "hora",
+      "formato": "h:mm",
+      "x": 240,
+      "y": 268,
+      "tam": 110,
+      "fuente": "Saira-Bold",
+      "color": "#ffffff"
+    },
+    {
+      "tipo": "hora",
+      "formato": "ddd DD MMM",
+      "x": 240,
+      "y": 310,
+      "tam": 24,
+      "fuente": "Saira-Bold",
+      "color": "#9aa0aa",
+      "idioma": "es"
+    }
+  ]
+}

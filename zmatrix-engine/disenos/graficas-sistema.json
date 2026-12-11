@@ -1,0 +1,151 @@
+{
+  "fps": "auto",
+  "calidad": 95,
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "Saira-Bold",
+  "fondo": {
+    "tipo": "color",
+    "color": "#0B0C0F"
+  },
+  "elementos": [
+    {
+      "tipo": "hora",
+      "formato": "HH:mm",
+      "x": 448,
+      "y": 32,
+      "tam": 16,
+      "color": "#5C616B",
+      "alinear": "right",
+      "fuente": "Saira-Bold"
+    },
+    {
+      "tipo": "texto",
+      "texto": "ÚLTIMO MINUTO Y MEDIO",
+      "x": 32,
+      "y": 32,
+      "tam": 12,
+      "color": "#5C616B",
+      "alinear": "left",
+      "fuente": "Saira-Bold"
+    },
+    {
+      "tipo": "texto",
+      "texto": "CPU",
+      "x": 32,
+      "y": 62,
+      "tam": 14,
+      "color": "#8B919C",
+      "alinear": "left",
+      "fuente": "Saira-Bold"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "cpuUsage",
+      "sufijo": "%",
+      "x": 448,
+      "y": 64,
+      "tam": 24,
+      "color": "#FFFFFF",
+      "alinear": "right",
+      "tamSufijo": 13,
+      "colorSufijo": "#8B919C",
+      "fuente": "Saira-Bold"
+    },
+    {
+      "tipo": "grafica",
+      "metrica": "cpuUsage",
+      "x": 24,
+      "y": 72,
+      "ancho": 432,
+      "alto": 100,
+      "duracion": 90,
+      "estilo": "area",
+      "color": "#C6FF3D",
+      "grosor": 2.5,
+      "colorFondo": "rgba(255,255,255,0.035)",
+      "rejilla": true,
+      "redondeo": 10
+    },
+    {
+      "tipo": "texto",
+      "texto": "GPU",
+      "x": 32,
+      "y": 202,
+      "tam": 14,
+      "color": "#8B919C",
+      "alinear": "left",
+      "fuente": "Saira-Bold"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "gpuUsage",
+      "sufijo": "%",
+      "x": 448,
+      "y": 204,
+      "tam": 24,
+      "color": "#FFFFFF",
+      "alinear": "right",
+      "tamSufijo": 13,
+      "colorSufijo": "#8B919C",
+      "fuente": "Saira-Bold"
+    },
+    {
+      "tipo": "grafica",
+      "metrica": "gpuUsage",
+      "x": 24,
+      "y": 212,
+      "ancho": 432,
+      "alto": 100,
+      "duracion": 90,
+      "estilo": "area",
+      "color": "#3DE8FF",
+      "grosor": 2.5,
+      "colorFondo": "rgba(255,255,255,0.035)",
+      "rejilla": true,
+      "redondeo": 10
+    },
+    {
+      "tipo": "texto",
+      "texto": "TEMPERATURA CPU",
+      "x": 32,
+      "y": 342,
+      "tam": 14,
+      "color": "#8B919C",
+      "alinear": "left",
+      "fuente": "Saira-Bold"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "cpuTemp",
+      "sufijo": "°C",
+      "x": 448,
+      "y": 344,
+      "tam": 24,
+      "color": "#FFFFFF",
+      "alinear": "right",
+      "tamSufijo": 13,
+      "colorSufijo": "#8B919C",
+      "fuente": "Saira-Bold"
+    },
+    {
+      "tipo": "grafica",
+      "metrica": "cpuTemp",
+      "x": 24,
+      "y": 352,
+      "ancho": 432,
+      "alto": 100,
+      "duracion": 90,
+      "estilo": "area",
+      "color": "#FF7A3D",
+      "grosor": 2.5,
+      "colorFondo": "rgba(255,255,255,0.035)",
+      "rejilla": true,
+      "redondeo": 10
+    }
+  ],
+  "modoJuego": {
+    "ahorro": true,
+    "fps": 5
+  }
+}

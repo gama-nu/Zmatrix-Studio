@@ -1,0 +1,107 @@
+{
+  "fps": "auto",
+  "calidad": 95,
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "Teko",
+  "fondo": {
+    "tipo": "color",
+    "color": "#03080A"
+  },
+  "elementos": [
+    {
+      "tipo": "icono",
+      "icono": "red",
+      "x": 58,
+      "y": 58,
+      "tam": 52,
+      "color": "#3DFFB0",
+      "color2": "#3DFFB0",
+      "grosor": 7
+    },
+    {
+      "tipo": "texto",
+      "texto": "DESCARGA",
+      "x": 96,
+      "y": 74,
+      "tam": 36,
+      "color": "#3DFFB0",
+      "alinear": "left"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "netDown",
+      "sufijo": "",
+      "x": 444,
+      "y": 200,
+      "tam": 150,
+      "color": "#FFFFFF",
+      "alinear": "right",
+      "decimales": 1,
+      "anchoMax": 410
+    },
+    {
+      "tipo": "texto",
+      "texto": "MB/s",
+      "x": 444,
+      "y": 230,
+      "tam": 30,
+      "color": "#5C7A70",
+      "alinear": "right"
+    },
+    {
+      "tipo": "linea",
+      "x1": 36,
+      "y1": 256,
+      "x2": 444,
+      "y2": 256,
+      "color": "#FFFFFF",
+      "ancho": 2,
+      "opacidad": 0.12
+    },
+    {
+      "tipo": "icono",
+      "icono": "red",
+      "x": 58,
+      "y": 298,
+      "tam": 52,
+      "color": "#3DE8FF",
+      "color2": "#3DE8FF",
+      "grosor": 7
+    },
+    {
+      "tipo": "texto",
+      "texto": "SUBIDA",
+      "x": 96,
+      "y": 314,
+      "tam": 36,
+      "color": "#3DE8FF",
+      "alinear": "left"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "netUp",
+      "sufijo": "",
+      "x": 444,
+      "y": 440,
+      "tam": 150,
+      "color": "#FFFFFF",
+      "alinear": "right",
+      "decimales": 1,
+      "anchoMax": 410
+    },
+    {
+      "tipo": "texto",
+      "texto": "MB/s",
+      "x": 444,
+      "y": 470,
+      "tam": 30,
+      "color": "#5C7A70",
+      "alinear": "right"
+    }
+  ],
+  "modoJuego": {
+    "ahorro": true,
+    "fps": 5
+  }
+}

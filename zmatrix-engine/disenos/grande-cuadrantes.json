@@ -1,0 +1,137 @@
+{
+  "fps": "auto",
+  "calidad": 95,
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "Teko",
+  "fondo": {
+    "tipo": "color",
+    "color": "#08090C"
+  },
+  "elementos": [
+    {
+      "tipo": "linea",
+      "x1": 240,
+      "y1": 24,
+      "x2": 240,
+      "y2": 456,
+      "color": "#FFFFFF",
+      "ancho": 2,
+      "opacidad": 0.12
+    },
+    {
+      "tipo": "linea",
+      "x1": 24,
+      "y1": 240,
+      "x2": 456,
+      "y2": 240,
+      "color": "#FFFFFF",
+      "ancho": 2,
+      "opacidad": 0.12
+    },
+    {
+      "tipo": "texto",
+      "texto": "CPU USO",
+      "x": 120,
+      "y": 62,
+      "tam": 30,
+      "color": "#C6FF3D"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "cpuUsage",
+      "sufijo": "%",
+      "x": 120,
+      "y": 190,
+      "tam": 120,
+      "color": "#FFFFFF",
+      "tamSufijo": 60,
+      "colorSufijo": "#C6FF3D",
+      "anchoMax": 210
+    },
+    {
+      "tipo": "texto",
+      "texto": "GPU USO",
+      "x": 360,
+      "y": 62,
+      "tam": 30,
+      "color": "#3DE8FF"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "gpuUsage",
+      "sufijo": "%",
+      "x": 360,
+      "y": 190,
+      "tam": 120,
+      "color": "#FFFFFF",
+      "tamSufijo": 60,
+      "colorSufijo": "#3DE8FF",
+      "anchoMax": 210
+    },
+    {
+      "tipo": "texto",
+      "texto": "CPU TEMP",
+      "x": 120,
+      "y": 302,
+      "tam": 30,
+      "color": "#FF8A3D"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "cpuTemp",
+      "sufijo": "°",
+      "x": 120,
+      "y": 430,
+      "tam": 120,
+      "color": "#FFFFFF",
+      "tamSufijo": 120,
+      "colorSufijo": "#FF8A3D",
+      "anchoMax": 210,
+      "coloresValor": [
+        {
+          "desde": 70,
+          "color": "#FFC23D"
+        },
+        {
+          "desde": 85,
+          "color": "#FF2A3D"
+        }
+      ]
+    },
+    {
+      "tipo": "texto",
+      "texto": "GPU TEMP",
+      "x": 360,
+      "y": 302,
+      "tam": 30,
+      "color": "#FF5CC8"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "gpuTemp",
+      "sufijo": "°",
+      "x": 360,
+      "y": 430,
+      "tam": 120,
+      "color": "#FFFFFF",
+      "tamSufijo": 120,
+      "colorSufijo": "#FF5CC8",
+      "anchoMax": 210,
+      "coloresValor": [
+        {
+          "desde": 70,
+          "color": "#FFC23D"
+        },
+        {
+          "desde": 85,
+          "color": "#FF2A3D"
+        }
+      ]
+    }
+  ],
+  "modoJuego": {
+    "ahorro": true,
+    "fps": 5
+  }
+}

@@ -1,0 +1,14 @@
+Herramientas externas que el motor usa si estan aqui (no se incluyen: descargalas tu).
+
+1) LibreHardwareMonitor (temperaturas, ventiladores, watts, VRAM)
+   https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases
+   Descomprime el .zip en:  herramientas\LibreHardwareMonitor\
+   (debe quedar herramientas\LibreHardwareMonitor\LibreHardwareMonitor.exe)
+   El motor lo abre solo, oculto y con su servidor web activo, y lo cierra al terminar.
+
+2) PresentMon, version de CONSOLA (FPS de juegos en cualquier modo)
+   https://github.com/GameTechDev/PresentMon/releases
+   Archivo: PresentMon-<version>-x64.exe  (NO el instalador .msi). Copialo tal cual a esta carpeta.
+
+Ambos necesitan que zmatrix se ejecute como administrador.
+Licencias: LibreHardwareMonitor (MPL-2.0) y PresentMon (MIT).
