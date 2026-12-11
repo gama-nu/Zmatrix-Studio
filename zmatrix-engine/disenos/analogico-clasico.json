@@ -1,0 +1,28 @@
+{
+  "fps": "auto",
+  "calidad": 95,
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "Saira-Bold",
+  "fondo": {
+    "tipo": "color",
+    "color": "#000000"
+  },
+  "elementos": [
+    {
+      "tipo": "analogico",
+      "x": 240,
+      "y": 240,
+      "tam": 450,
+      "segundero": true,
+      "estilo": "clasico",
+      "color": "#FFFFFF",
+      "color2": "#FF3D3D",
+      "fecha": true
+    }
+  ],
+  "modoJuego": {
+    "ahorro": true,
+    "fps": 5
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "fps": "auto",
+  "calidad": 95,
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "BebasNeue-Regular",
+  "fondo": {
+    "tipo": "color",
+    "color": "#0A1628"
+  },
+  "elementos": [
+    {
+      "tipo": "escena",
+      "condicion": "auto",
+      "dia": "auto",
+      "velocidad": 1,
+      "x": 0,
+      "y": 0,
+      "ancho": 480,
+      "alto": 480
+    },
+    {
+      "tipo": "forma",
+      "x": 0,
+      "y": 150,
+      "ancho": 480,
+      "alto": 190,
+      "relleno": [
+        "rgba(0,0,0,0)",
+        "rgba(0,0,0,0.25)",
+        "rgba(0,0,0,0)"
+      ]
+    },
+    {
+      "tipo": "hora",
+      "formato": "HH:mm",
+      "x": 240,
+      "y": 300,
+      "tam": 190,
+      "color": "#FFFFFF",
+      "brillo": {
+        "color": "rgba(0,0,0,0.55)",
+        "radio": 12
+      }
+    },
+    {
+      "tipo": "hora",
+      "formato": "ddd DD MMM",
+      "x": 240,
+      "y": 120,
+      "tam": 40,
+      "color": "#FFFFFF",
+      "idioma": "es",
+      "brillo": {
+        "color": "rgba(0,0,0,0.55)",
+        "radio": 12
+      }
+    },
+    {
+      "tipo": "valor",
+      "metrica": "climaTemp",
+      "sufijo": "°",
+      "x": 240,
+      "y": 440,
+      "tam": 80,
+      "color": "#FFFFFF",
+      "tamSufijo": 80,
+      "brillo": {
+        "color": "rgba(0,0,0,0.55)",
+        "radio": 12
+      }
+    }
+  ],
+  "modoJuego": {
+    "ahorro": true,
+    "fps": 5
+  }
+}

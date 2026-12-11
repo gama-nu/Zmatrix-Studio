@@ -1,0 +1,165 @@
+{
+  "fps": "auto",
+  "calidad": 95,
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "Teko",
+  "fondo": {
+    "tipo": "color",
+    "color": "#05040A"
+  },
+  "elementos": [
+    {
+      "tipo": "forma",
+      "x": 0,
+      "y": 0,
+      "ancho": 480,
+      "alto": 236,
+      "relleno": [
+        "#2A0B06",
+        "#0B0405"
+      ]
+    },
+    {
+      "tipo": "forma",
+      "x": 0,
+      "y": 244,
+      "ancho": 480,
+      "alto": 236,
+      "relleno": [
+        "#04121F",
+        "#03060C"
+      ]
+    },
+    {
+      "tipo": "linea",
+      "x1": 0,
+      "y1": 240,
+      "x2": 480,
+      "y2": 240,
+      "color": "#FFFFFF",
+      "ancho": 2,
+      "opacidad": 0.25
+    },
+    {
+      "tipo": "texto",
+      "texto": "CPU",
+      "x": 40,
+      "y": 70,
+      "tam": 48,
+      "color": "#FF7A1A",
+      "alinear": "left"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "cpuTemp",
+      "sufijo": "°C",
+      "x": 450,
+      "y": 200,
+      "tam": 190,
+      "color": "#FFFFFF",
+      "tamSufijo": 70,
+      "alinear": "right",
+      "brillo": {
+        "color": "rgba(255,122,26,0.5)",
+        "radio": 16
+      },
+      "coloresValor": [
+        {
+          "desde": 0,
+          "color": "#FFFFFF"
+        },
+        {
+          "desde": 80,
+          "color": "#FF3D3D"
+        }
+      ]
+    },
+    {
+      "tipo": "barra",
+      "metrica": "cpuUsage",
+      "x": 40,
+      "y": 92,
+      "ancho": 150,
+      "alto": 14,
+      "color": [
+        "#FFC23D",
+        "#FF3D3D"
+      ],
+      "colorFondo": "rgba(255,255,255,0.08)"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "cpuUsage",
+      "sufijo": "%",
+      "x": 40,
+      "y": 150,
+      "tam": 50,
+      "color": "#FF9A5A",
+      "tamSufijo": 30,
+      "alinear": "left"
+    },
+    {
+      "tipo": "texto",
+      "texto": "GPU",
+      "x": 40,
+      "y": 310,
+      "tam": 48,
+      "color": "#3DE8FF",
+      "alinear": "left"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "gpuTemp",
+      "sufijo": "°C",
+      "x": 450,
+      "y": 440,
+      "tam": 190,
+      "color": "#FFFFFF",
+      "tamSufijo": 70,
+      "alinear": "right",
+      "brillo": {
+        "color": "rgba(61,232,255,0.5)",
+        "radio": 16
+      },
+      "coloresValor": [
+        {
+          "desde": 0,
+          "color": "#FFFFFF"
+        },
+        {
+          "desde": 80,
+          "color": "#FF3D3D"
+        }
+      ]
+    },
+    {
+      "tipo": "barra",
+      "metrica": "gpuUsage",
+      "x": 40,
+      "y": 332,
+      "ancho": 150,
+      "alto": 14,
+      "color": [
+        "#3DE8FF",
+        "#7A5CFF"
+      ],
+      "colorFondo": "rgba(255,255,255,0.08)"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "gpuUsage",
+      "sufijo": "%",
+      "x": 40,
+      "y": 390,
+      "tam": 50,
+      "color": "#6FD8FF",
+      "tamSufijo": 30,
+      "alinear": "left"
+    }
+  ],
+  "modoJuego": {
+    "ahorro": true,
+    "fps": 5
+  }
+}

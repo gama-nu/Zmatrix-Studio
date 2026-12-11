@@ -1,0 +1,131 @@
+{
+  "fps": "auto",
+  "calidad": 95,
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "Rajdhani-Bold",
+  "fondo": {
+    "tipo": "color",
+    "color": "#0A1628"
+  },
+  "elementos": [
+    {
+      "tipo": "escena",
+      "condicion": "auto",
+      "dia": "auto",
+      "velocidad": 1,
+      "x": 0,
+      "y": 0,
+      "ancho": 480,
+      "alto": 480
+    },
+    {
+      "tipo": "forma",
+      "x": 24,
+      "y": 262,
+      "ancho": 432,
+      "alto": 194,
+      "esquinas": {
+        "tipo": "redonda",
+        "tam": 26
+      },
+      "relleno": "#0c0e12",
+      "opacidad": 0.35,
+      "desenfoque": 16,
+      "borde": {
+        "color": "#ffffff",
+        "ancho": 1.2,
+        "opacidad": 0.3
+      }
+    },
+    {
+      "tipo": "hora",
+      "formato": "h:mm",
+      "x": 240,
+      "y": 92,
+      "tam": 84,
+      "color": "#FFFFFF",
+      "brillo": {
+        "color": "rgba(0,0,0,0.55)",
+        "radio": 12
+      }
+    },
+    {
+      "tipo": "hora",
+      "formato": "ddd DD MMM",
+      "x": 240,
+      "y": 130,
+      "tam": 30,
+      "color": "#FFFFFF",
+      "idioma": "es",
+      "brillo": {
+        "color": "rgba(0,0,0,0.55)",
+        "radio": 12
+      }
+    },
+    {
+      "tipo": "valor",
+      "metrica": "climaTemp",
+      "sufijo": "°",
+      "x": 60,
+      "y": 384,
+      "tam": 110,
+      "color": "#FFFFFF",
+      "tamSufijo": 110,
+      "alinear": "left"
+    },
+    {
+      "tipo": "clima",
+      "mostrar": "texto",
+      "x": 62,
+      "y": 432,
+      "tam": 26,
+      "color": "#E6EEF8",
+      "alinear": "left"
+    },
+    {
+      "tipo": "texto",
+      "texto": "HUMEDAD",
+      "x": 420,
+      "y": 302,
+      "tam": 20,
+      "color": "#C9D6E6",
+      "alinear": "right"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "climaHumedad",
+      "sufijo": "%",
+      "x": 420,
+      "y": 340,
+      "tam": 38,
+      "color": "#FFFFFF",
+      "tamSufijo": 24,
+      "alinear": "right"
+    },
+    {
+      "tipo": "texto",
+      "texto": "VIENTO",
+      "x": 420,
+      "y": 380,
+      "tam": 20,
+      "color": "#C9D6E6",
+      "alinear": "right"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "climaViento",
+      "sufijo": " km/h",
+      "x": 420,
+      "y": 418,
+      "tam": 38,
+      "color": "#FFFFFF",
+      "tamSufijo": 22,
+      "alinear": "right"
+    }
+  ],
+  "modoJuego": {
+    "ahorro": true,
+    "fps": 5
+  }
+}

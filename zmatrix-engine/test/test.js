@@ -1034,3 +1034,92 @@ test('clima: consulta Open-Meteo y avisa sin romperse si no hay internet', async
     c.detener();
   } finally { global.fetch = f; }
 });
+
+test('clima animado: cada condicion se dibuja y se mueve, sigue al clima real y es ligera', async () => {
+  const { EscenaClima, condicionEscena, CONDICIONES } = require('../escena-clima');
+  const cv = createCanvas(480, 480), c = cv.getContext('2d');
+  const hash = () => crypto.createHash('md5').update(c.getImageData(0, 0, 480, 480).data).digest('hex');
+  for (const noche of [false, true]) {
+    for (const cond of CONDICIONES) {
+      const esc = new EscenaClima({}, 480, 480);
+      esc.dibujar(c, 0, 0, cond, noche);
+      const a = hash();
+      for (let k = 0; k < 12; k++) esc.avanzar(1 / 24);
+      esc.dibujar(c, 0, 0, cond, noche);
+      assert.notStrictEqual(hash(), a, `${cond}${noche ? ' de noche' : ''}: se anima`);
+    }
+  }
+  // sigue el codigo WMO del clima real; una condicion elegida a mano manda
+  assert.deepStrictEqual(condicionEscena({}, { climaCodigo: 63, climaDia: 1 }), { cond: 'lluvia', noche: false });
+  assert.deepStrictEqual(condicionEscena({}, { climaCodigo: 45, climaDia: 0 }), { cond: 'niebla', noche: true });
+  assert.deepStrictEqual(condicionEscena({}, { climaCodigo: 95, climaDia: 1 }), { cond: 'tormenta', noche: false });
+  assert.deepStrictEqual(condicionEscena({ condicion: 'nieve', dia: 'noche' }, { climaCodigo: 0, climaDia: 1 }), { cond: 'nieve', noche: true });
+  assert.strictEqual(condicionEscena({}, null, new Date(2026, 0, 1, 23, 0)).noche, true, 'sin ciudad: de noche segun la hora');
+  // la lluvia de dia es azul-gris, la noche despejada es oscura
+  const brillo = (cond, noche) => { const e = new EscenaClima({}, 480, 480); e.dibujar(c, 0, 0, cond, noche); const d = c.getImageData(0, 400, 480, 40).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; return s / (d.length / 4) / 3; };
+  assert.ok(brillo('sol', false) > brillo('tormenta', false) && brillo('tormenta', false) > brillo('sol', true), 'despejado > tormenta > noche');
+  // costo por cuadro (en la PC del usuario a 24 fps hay 41 ms por cuadro)
+  for (const cond of ['tormenta', 'nieve']) {
+    const e = new EscenaClima({}, 480, 480); e.dibujar(c, 0, 0, cond, false);
+    const t0 = performance.now(); for (let k = 0; k < 48; k++) { e.avanzar(1 / 24); e.dibujar(c, 0, 0, cond, false); }
+    const ms = (performance.now() - t0) / 48;
+    assert.ok(ms < 15, `${cond}: ${ms.toFixed(1)} ms por cuadro`);
+  }
+  // en el motor: anima a 24 fps y enciende el clima (simulado: parcialmente nublado)
+  const m = new Motor({ fps: 'auto', fondo: { tipo: 'color', color: '#000' }, elementos: [{ tipo: 'escena' }] }, { simSensores: true });
+  await m.iniciar();
+  try {
+    assert.ok(m.clima, 'con «El tiempo real» el motor consulta el clima');
+    assert.strictEqual(m.fpsObjetivo(), 24, 'se mueve sola: 24 fps');
+    m.dibujarFrame();
+    const p = m.ctx.getImageData(20, 300, 1, 1).data;
+    assert.ok(p[2] > p[0] + 40, 'cielo de dia azul (' + [...p.slice(0, 3)] + ')');
+  } finally { await m.cerrar(); }
+  const fija = new Motor({ fps: 'auto', fondo: { tipo: 'color', color: '#000' }, elementos: [{ tipo: 'escena', condicion: 'lluvia', dia: 'noche' }] }, { simSensores: true });
+  await fija.iniciar();
+  try { assert.ok(!fija.clima, 'con condicion y dia fijos no hace falta consultar el clima'); } finally { await fija.cerrar(); }
+});
+
+test('reloj analogico: manecillas en su angulo, 6 estilos y fps segun el segundero', async () => {
+  const { dibujarAnalogico, angulos } = require('../reloj-analogico');
+  const a = angulos(new Date(2026, 0, 1, 3, 0, 0), false);
+  const grados = (r) => Math.round(((r * 180) / Math.PI + 450) % 360); // 0 = las 12, en sentido del reloj
+  assert.strictEqual(grados(a.h), 90, '3:00 -> horario a las 3');
+  assert.strictEqual(grados(a.m), 0, '3:00 -> minutero a las 12');
+  const b = angulos(new Date(2026, 0, 1, 9, 30, 15, 500), true);
+  assert.strictEqual(grados(b.h), 285, '9:30 -> horario entre el 9 y el 10');
+  assert.strictEqual(grados(b.s), 93, 'segundero continuo: 15.5 s');
+  assert.strictEqual(grados(angulos(new Date(2026, 0, 1, 9, 30, 15, 500), false).s), 90, 'segundero por saltos: 15 s');
+  const cv = createCanvas(480, 480), c = cv.getContext('2d');
+  for (const estilo of ['clasico', 'deportivo', 'minimal', 'neon', 'cronografo', 'lujo']) {
+    c.fillStyle = '#000'; c.fillRect(0, 0, 480, 480);
+    dibujarAnalogico(c, { estilo, tam: 400, x: 240, y: 240, color: '#FFFFFF', color2: '#FF0000', fecha: true }, new Date(2026, 0, 1, 3, 0, 0), 'Saira-Bold');
+    // a las 3:00 el minutero apunta arriba: hay pixeles claros sobre el centro
+    const d = c.getImageData(236, 110, 8, 80).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 300) n++;
+    assert.ok(n > 40, estilo + ': el minutero se dibuja hacia las 12 (' + n + ')');
+  }
+  const conTic = new Motor({ fps: 'auto', fondo: { tipo: 'color', color: '#000' }, elementos: [{ tipo: 'analogico', x: 200, y: 220, tam: 300 }] }, { simSensores: true });
+  await conTic.iniciar();
+  try {
+    assert.strictEqual(conTic.fpsObjetivo(), 10, 'segundero por saltos: alcanza con 10 fps');
+    const l = conTic.limites()[0];
+    assert.deepStrictEqual([l.x, l.y, l.ancho, l.alto].map(Math.round), [50, 70, 300, 300], 'su caja es el circulo del reloj');
+  } finally { await conTic.cerrar(); }
+  const suave = new Motor({ fps: 'auto', fondo: { tipo: 'color', color: '#000' }, elementos: [{ tipo: 'analogico', barrido: true }] }, { simSensores: true });
+  await suave.iniciar();
+  try { assert.strictEqual(suave.fpsObjetivo(), 24, 'segundero continuo: 24 fps'); } finally { await suave.cerrar(); }
+});
+
+test('disenos incluidos: todos cargan y se dibujan sin errores', async () => {
+  for (const f of fs.readdirSync(path.join(RAIZ, 'disenos')).filter((x) => x.endsWith('.json') && !x.startsWith('.'))) {
+    // los disenos propios que apuntan a archivos de otra PC (C:\..., E:\...) no son de los incluidos
+    if (/"ruta":\s*"[A-Za-z]:\\\\/.test(fs.readFileSync(path.join(RAIZ, 'disenos', f), 'utf8'))) continue;
+    const m = new Motor(path.join(RAIZ, 'disenos', f), { simSensores: true });
+    try {
+      await m.iniciar();
+      m.dtAnim = 1 / 24;
+      const j = m.renderJPEG();
+      assert.ok(j.length > 2000, f + ': cuadro JPEG');
+    } finally { await m.cerrar(); }
+  }
+});

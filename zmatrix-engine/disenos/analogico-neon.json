@@ -1,0 +1,38 @@
+{
+  "fps": "auto",
+  "calidad": 95,
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "Orbitron",
+  "fondo": {
+    "tipo": "color",
+    "color": "#030208"
+  },
+  "elementos": [
+    {
+      "tipo": "particulas",
+      "estilo": "constelacion",
+      "cantidad": 40,
+      "colores": [
+        "#FF3DCB",
+        "#3DE8FF"
+      ],
+      "velocidad": 0.6
+    },
+    {
+      "tipo": "analogico",
+      "x": 240,
+      "y": 240,
+      "tam": 440,
+      "segundero": true,
+      "estilo": "neon",
+      "color": "#E9F8FF",
+      "color2": "#FF3DCB",
+      "barrido": true
+    }
+  ],
+  "modoJuego": {
+    "ahorro": true,
+    "fps": 5
+  }
+}

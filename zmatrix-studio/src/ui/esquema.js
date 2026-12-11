@@ -17,6 +17,7 @@ export const etiquetaMetrica = (k) => (METRICAS.find((m) => m[0] === k) || [k, k
 export const TIPOS = {
   hora: 'Hora', valor: 'Valor', arco: 'Arco', barra: 'Barra', texto: 'Texto', forma: 'Panel', linea: 'Línea',
   particulas: 'Partículas', musica: 'Música', icono: 'Icono', imagen: 'Imagen', grafica: 'Gráfica', cancion: 'Canción', portada: 'Portada', clima: 'Clima',
+  escena: 'Clima animado', analogico: 'Reloj analógico',
   metrica: 'Métrica (antigua)',
 };
 
@@ -42,12 +43,17 @@ export const NUEVOS = {
   portada: () => ({ tipo: 'portada', x: 240, y: 200, tam: 140, redondeo: 14 }),
   // icono del clima actual (la ciudad se elige en Ajustes)
   clima: () => ({ tipo: 'clima', x: 240, y: 200, tam: 140, color: '#ffffff', color2: '#FFC23D' }),
+  // fondo animado con el tiempo que hace (lluvia, sol, neblina, nubes...): va al fondo, a pantalla completa
+  escena: () => ({ tipo: 'escena', condicion: 'auto', dia: 'auto', velocidad: 1, x: 0, y: 0, ancho: 480, alto: 480 }),
+  // reloj de manecillas tipo smartwatch
+  analogico: () => ({ tipo: 'analogico', estilo: 'clasico', x: 240, y: 240, tam: 360, color: '#ffffff', color2: '#C6FF3D', segundero: true }),
 };
 
 export const PALETA = [
   ['hora', '12:00', 'Hora'], ['valor', '42', 'Valor'], ['arco', '◔', 'Arco'], ['barra', '▬', 'Barra'], ['texto', 'Aa', 'Texto'],
   ['forma', '▢', 'Panel'], ['linea', '—', 'Línea'], ['particulas', '✦', 'Partículas'], ['musica', '♫', 'Música'], ['icono', '✺', 'Icono'], ['imagen', '▣', 'Imagen'],
   ['grafica', '📈', 'Gráfica'], ['cancion', '♪', 'Canción'], ['portada', '◫', 'Portada'], ['clima', '☀', 'Clima'],
+  ['escena', '🌦', 'Clima animado'], ['analogico', '🕘', 'Reloj analógico'],
 ];
 
 export function nombreCapa(e) {
@@ -66,9 +72,15 @@ export function nombreCapa(e) {
     case 'cancion': return 'Canción · ' + String(e.formato || '{titulo}').replace(/\{titulo\}/g, 'título').replace(/\{artista\}/g, 'artista').replace(/\{album\}/g, 'álbum').replace(/\{app\}/g, 'app');
     case 'portada': return 'Portada del álbum';
     case 'clima': return e.mostrar === 'texto' ? 'Clima · descripción' : 'Clima · icono';
+    case 'escena': return 'Clima animado · ' + (!e.condicion || e.condicion === 'auto' ? 'el tiempo real' : (CONDICIONES_ESCENA.find((c) => c[0] === e.condicion) || [0, e.condicion])[1]);
+    case 'analogico': return 'Reloj analógico · ' + ((ESTILOS_ANALOGICO.find((c) => c[0] === (e.estilo || 'clasico')) || [0, e.estilo])[1]);
     default: return TIPOS[e.tipo] || e.tipo;
   }
 }
+
+const CONDICIONES_ESCENA = [['auto', 'El tiempo real (Ajustes → Clima)'], ['sol', 'Despejado'], ['parcial', 'Parcialmente nublado'], ['nube', 'Nublado'],
+  ['niebla', 'Neblina'], ['llovizna', 'Llovizna'], ['lluvia', 'Lluvia'], ['nieve', 'Nieve'], ['tormenta', 'Tormenta']];
+const ESTILOS_ANALOGICO = [['clasico', 'Clásico'], ['deportivo', 'Deportivo'], ['minimal', 'Minimalista'], ['neon', 'Neón'], ['cronografo', 'Cronógrafo'], ['lujo', 'Lujo (romanos)']];
 
 // Campos: num, texto, color, select, fuente, bool, dato, esquinas, visibilidad, rango
 const pos = [{ c: 'num', k: 'x', etq: 'X', paso: 0.5 }, { c: 'num', k: 'y', etq: 'Y', paso: 0.5 }];
@@ -240,6 +252,24 @@ export const ESQUEMA = {
     ['Posición', [...pos, { c: 'num', k: 'tam', etq: 'Tamaño', min: 12, max: 480 }, { c: 'select', k: 'alinear', etq: 'Alinear', opciones: [['left', 'Izq.'], ['center', 'Centro'], ['right', 'Der.']], def: 'center', si: (e) => e.mostrar === 'texto' }]],
     ['Estilo', [{ c: 'color', k: 'color', etq: 'Color' }, { c: 'color', k: 'color2', etq: 'Sol / rayo', si: (e) => e.mostrar !== 'texto' },
       { c: 'fuente', k: 'fuente', si: (e) => e.mostrar === 'texto' }, ...halo]],
+  ],
+  escena: [
+    ['Clima', [{ c: 'select', k: 'condicion', etq: 'Mostrar', ancho: true, opciones: CONDICIONES_ESCENA, def: 'auto' },
+      { c: 'select', k: 'dia', etq: 'Día / noche', ancho: true, opciones: [['auto', 'Según la hora'], ['dia', 'Siempre de día'], ['noche', 'Siempre de noche']], def: 'auto' },
+      { c: 'num', k: 'velocidad', etq: 'Velocidad', paso: 0.1, min: 0, max: 4, def: 1 }, { c: 'bool', k: 'cielo', etq: 'Pintar el cielo', def: true },
+      { c: 'pct', k: 'opacidad', etq: 'Opacidad', def: 1 },
+      { c: 'nota', txt: 'Con «El tiempo real» cambia solo: lluvia si llueve, sol si está despejado, neblina, nubes, nieve o tormenta. La ciudad se elige en Ajustes → Clima. Elige una condición fija para verla mientras diseñas.' }]],
+    ['Área', [{ c: 'num', k: 'x', etq: 'X', def: 0 }, { c: 'num', k: 'y', etq: 'Y', def: 0 }, { c: 'num', k: 'ancho', etq: 'Ancho', min: 20, max: 480, def: 480 }, { c: 'num', k: 'alto', etq: 'Alto', min: 20, max: 480, def: 480 }]],
+  ],
+  analogico: [
+    ['Reloj', [{ c: 'select', k: 'estilo', etq: 'Estilo', ancho: true, opciones: ESTILOS_ANALOGICO, def: 'clasico' },
+      { c: 'select', k: 'numeros', etq: 'Números', ancho: true, opciones: [['auto', 'Según el estilo'], ['ninguno', 'Ninguno'], ['cuatro', '12, 3, 6 y 9'], ['todos', 'Todos']], def: 'auto' },
+      { c: 'bool', k: 'segundero', etq: 'Segundero', def: true }, { c: 'bool', k: 'barrido', etq: 'Segundero continuo', def: false, si: (e) => e.segundero !== false },
+      { c: 'bool', k: 'fecha', etq: 'Fecha', def: false }, { c: 'select', k: 'idioma', etq: 'Idioma', opciones: [['es', 'Español'], ['en', 'Inglés']], def: 'es', si: (e) => !!e.fecha || e.estilo === 'cronografo' },
+      { c: 'nota', txt: 'El segundero continuo se mueve suave como un smartwatch, pero envía más cuadros por segundo (usa un poco más de CPU).', si: (e) => !!e.barrido }]],
+    ['Posición', [{ c: 'num', k: 'x', etq: 'Centro X', def: 240 }, { c: 'num', k: 'y', etq: 'Centro Y', def: 240 }, { c: 'num', k: 'tam', etq: 'Tamaño', min: 40, max: 480, def: 300 }]],
+    ['Estilo', [{ c: 'color', k: 'color', etq: 'Color' }, { c: 'color', k: 'color2', etq: 'Acento' }, { c: 'color', k: 'colorFondo', etq: 'Carátula', opcional: true },
+      { c: 'fuente', k: 'fuente' }, ...halo]],
   ],
   portada: [
     ['Posición', [...pos, { c: 'num', k: 'tam', etq: 'Tamaño', min: 16, max: 480 }, { c: 'num', k: 'redondeo', etq: 'Esquinas', min: 0, max: 240, def: 12 },

@@ -1,0 +1,138 @@
+{
+  "fps": "auto",
+  "calidad": 95,
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "Teko",
+  "fondo": {
+    "tipo": "color",
+    "color": "#0A1628"
+  },
+  "elementos": [
+    {
+      "tipo": "escena",
+      "condicion": "auto",
+      "dia": "auto",
+      "velocidad": 1,
+      "x": 0,
+      "y": 0,
+      "ancho": 480,
+      "alto": 480
+    },
+    {
+      "tipo": "hora",
+      "formato": "h:mm",
+      "x": 40,
+      "y": 86,
+      "tam": 72,
+      "color": "#FFFFFF",
+      "alinear": "left",
+      "brillo": {
+        "color": "rgba(0,0,0,0.55)",
+        "radio": 12
+      }
+    },
+    {
+      "tipo": "hora",
+      "formato": "ddd DD MMM",
+      "x": 42,
+      "y": 122,
+      "tam": 30,
+      "color": "#E6EEF8",
+      "alinear": "left",
+      "idioma": "es",
+      "brillo": {
+        "color": "rgba(0,0,0,0.55)",
+        "radio": 12
+      }
+    },
+    {
+      "tipo": "valor",
+      "metrica": "climaTemp",
+      "sufijo": "°",
+      "x": 40,
+      "y": 380,
+      "tam": 190,
+      "color": "#FFFFFF",
+      "tamSufijo": 190,
+      "alinear": "left",
+      "brillo": {
+        "color": "rgba(0,0,0,0.55)",
+        "radio": 12
+      }
+    },
+    {
+      "tipo": "clima",
+      "mostrar": "texto",
+      "x": 44,
+      "y": 424,
+      "tam": 40,
+      "color": "#FFFFFF",
+      "alinear": "left",
+      "brillo": {
+        "color": "rgba(0,0,0,0.55)",
+        "radio": 12
+      }
+    },
+    {
+      "tipo": "valor",
+      "metrica": "climaMax",
+      "sufijo": "°",
+      "x": 440,
+      "y": 360,
+      "tam": 46,
+      "color": "#FFFFFF",
+      "tamSufijo": 46,
+      "alinear": "right",
+      "brillo": {
+        "color": "rgba(0,0,0,0.55)",
+        "radio": 12
+      }
+    },
+    {
+      "tipo": "texto",
+      "texto": "MÁX",
+      "x": 440,
+      "y": 318,
+      "tam": 24,
+      "color": "#E6EEF8",
+      "alinear": "right",
+      "brillo": {
+        "color": "rgba(0,0,0,0.55)",
+        "radio": 12
+      }
+    },
+    {
+      "tipo": "valor",
+      "metrica": "climaMin",
+      "sufijo": "°",
+      "x": 440,
+      "y": 440,
+      "tam": 46,
+      "color": "#DCE6F2",
+      "tamSufijo": 46,
+      "alinear": "right",
+      "brillo": {
+        "color": "rgba(0,0,0,0.55)",
+        "radio": 12
+      }
+    },
+    {
+      "tipo": "texto",
+      "texto": "MÍN",
+      "x": 440,
+      "y": 398,
+      "tam": 24,
+      "color": "#E6EEF8",
+      "alinear": "right",
+      "brillo": {
+        "color": "rgba(0,0,0,0.55)",
+        "radio": 12
+      }
+    }
+  ],
+  "modoJuego": {
+    "ahorro": true,
+    "fps": 5
+  }
+}

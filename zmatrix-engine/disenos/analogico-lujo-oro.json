@@ -1,0 +1,40 @@
+{
+  "fps": "auto",
+  "calidad": 95,
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "Saira-Bold",
+  "fondo": {
+    "tipo": "color",
+    "color": "#060A16"
+  },
+  "elementos": [
+    {
+      "tipo": "forma",
+      "x": 0,
+      "y": 0,
+      "ancho": 480,
+      "alto": 480,
+      "relleno": [
+        "#0E1A3A",
+        "#04060E"
+      ]
+    },
+    {
+      "tipo": "analogico",
+      "x": 240,
+      "y": 240,
+      "tam": 450,
+      "segundero": true,
+      "estilo": "lujo",
+      "color": "#F4E9C8",
+      "color2": "#D4AF37",
+      "barrido": true,
+      "fecha": true
+    }
+  ],
+  "modoJuego": {
+    "ahorro": true,
+    "fps": 5
+  }
+}

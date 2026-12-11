@@ -1,0 +1,138 @@
+{
+  "fps": "auto",
+  "calidad": 95,
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "Rajdhani-Bold",
+  "fondo": {
+    "tipo": "color",
+    "color": "#030407"
+  },
+  "elementos": [
+    {
+      "tipo": "particulas",
+      "estilo": "brasas",
+      "cantidad": 50,
+      "colores": [
+        "#FF7A1A",
+        "#FF3D3D",
+        "#FFC23D"
+      ],
+      "velocidad": 0.7
+    },
+    {
+      "tipo": "arco",
+      "metrica": "cpuTemp",
+      "x": 126,
+      "y": 200,
+      "radio": 100,
+      "grosor": 22,
+      "inicio": 135,
+      "fin": 405,
+      "color": [
+        "#FFC23D",
+        "#FF7A1A",
+        "#FF2A3D"
+      ],
+      "colorFondo": "rgba(255,255,255,0.08)",
+      "extremos": "round",
+      "min": 30,
+      "max": 95,
+      "brillo": {
+        "color": "rgba(255,122,26,0.5)",
+        "radio": 14
+      }
+    },
+    {
+      "tipo": "arco",
+      "metrica": "gpuTemp",
+      "x": 354,
+      "y": 200,
+      "radio": 100,
+      "grosor": 22,
+      "inicio": 135,
+      "fin": 405,
+      "color": [
+        "#3DE8FF",
+        "#7A5CFF",
+        "#FF3DCB"
+      ],
+      "colorFondo": "rgba(255,255,255,0.08)",
+      "extremos": "round",
+      "min": 30,
+      "max": 90,
+      "brillo": {
+        "color": "rgba(61,232,255,0.5)",
+        "radio": 14
+      }
+    },
+    {
+      "tipo": "valor",
+      "metrica": "cpuTemp",
+      "sufijo": "°",
+      "x": 126,
+      "y": 232,
+      "tam": 92,
+      "color": "#FFFFFF",
+      "tamSufijo": 92
+    },
+    {
+      "tipo": "valor",
+      "metrica": "gpuTemp",
+      "sufijo": "°",
+      "x": 354,
+      "y": 232,
+      "tam": 92,
+      "color": "#FFFFFF",
+      "tamSufijo": 92
+    },
+    {
+      "tipo": "texto",
+      "texto": "CPU",
+      "x": 126,
+      "y": 316,
+      "tam": 40,
+      "color": "#FF9A5A"
+    },
+    {
+      "tipo": "texto",
+      "texto": "GPU",
+      "x": 354,
+      "y": 316,
+      "tam": 40,
+      "color": "#6FD8FF"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "cpuPower",
+      "sufijo": "W",
+      "x": 126,
+      "y": 420,
+      "tam": 70,
+      "color": "#FFFFFF",
+      "tamSufijo": 36
+    },
+    {
+      "tipo": "valor",
+      "metrica": "gpuPower",
+      "sufijo": "W",
+      "x": 354,
+      "y": 420,
+      "tam": 70,
+      "color": "#FFFFFF",
+      "tamSufijo": 36
+    },
+    {
+      "tipo": "texto",
+      "texto": "POTENCIA",
+      "x": 240,
+      "y": 458,
+      "tam": 24,
+      "color": "#5E6672"
+    }
+  ],
+  "modoJuego": {
+    "ahorro": true,
+    "fps": 5
+  }
+}

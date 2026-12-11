@@ -1,0 +1,131 @@
+{
+  "fps": "auto",
+  "calidad": 95,
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "Teko",
+  "fondo": {
+    "tipo": "color",
+    "color": "#06070A"
+  },
+  "elementos": [
+    {
+      "tipo": "texto",
+      "texto": "CPU",
+      "x": 30,
+      "y": 98,
+      "tam": 52,
+      "color": "#9AA3AF",
+      "alinear": "left"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "cpuUsage",
+      "sufijo": "%",
+      "x": 450,
+      "y": 112,
+      "tam": 110,
+      "color": "#FFFFFF",
+      "tamSufijo": 50,
+      "alinear": "right"
+    },
+    {
+      "tipo": "barra",
+      "metrica": "cpuUsage",
+      "x": 30,
+      "y": 132,
+      "ancho": 420,
+      "alto": 26,
+      "color": [
+        "#C6FF3D",
+        "#3DE8FF"
+      ],
+      "colorFondo": "rgba(255,255,255,0.08)",
+      "redondeo": 6,
+      "brillo": {
+        "color": "rgba(255,255,255,0.25)",
+        "radio": 10
+      }
+    },
+    {
+      "tipo": "texto",
+      "texto": "GPU",
+      "x": 30,
+      "y": 246,
+      "tam": 52,
+      "color": "#9AA3AF",
+      "alinear": "left"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "gpuUsage",
+      "sufijo": "%",
+      "x": 450,
+      "y": 260,
+      "tam": 110,
+      "color": "#FFFFFF",
+      "tamSufijo": 50,
+      "alinear": "right"
+    },
+    {
+      "tipo": "barra",
+      "metrica": "gpuUsage",
+      "x": 30,
+      "y": 280,
+      "ancho": 420,
+      "alto": 26,
+      "color": [
+        "#3DE8FF",
+        "#7A5CFF"
+      ],
+      "colorFondo": "rgba(255,255,255,0.08)",
+      "redondeo": 6,
+      "brillo": {
+        "color": "rgba(255,255,255,0.25)",
+        "radio": 10
+      }
+    },
+    {
+      "tipo": "texto",
+      "texto": "RAM",
+      "x": 30,
+      "y": 394,
+      "tam": 52,
+      "color": "#9AA3AF",
+      "alinear": "left"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "ramUsage",
+      "sufijo": "%",
+      "x": 450,
+      "y": 408,
+      "tam": 110,
+      "color": "#FFFFFF",
+      "tamSufijo": 50,
+      "alinear": "right"
+    },
+    {
+      "tipo": "barra",
+      "metrica": "ramUsage",
+      "x": 30,
+      "y": 428,
+      "ancho": 420,
+      "alto": 26,
+      "color": [
+        "#FFC23D",
+        "#FF7A1A"
+      ],
+      "colorFondo": "rgba(255,255,255,0.08)",
+      "redondeo": 6,
+      "brillo": {
+        "color": "rgba(255,255,255,0.25)",
+        "radio": 10
+      }
+    }
+  ],
+  "modoJuego": {
+    "ahorro": true,
+    "fps": 5
+  }
+}

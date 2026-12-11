@@ -1,0 +1,115 @@
+{
+  "fps": "auto",
+  "calidad": 95,
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "Teko",
+  "fondo": {
+    "tipo": "color",
+    "color": "#020305"
+  },
+  "elementos": [
+    {
+      "tipo": "particulas",
+      "estilo": "hexagonos",
+      "cantidad": 40,
+      "colores": [
+        "#0E2A1A",
+        "#C6FF3D"
+      ],
+      "velocidad": 0.6,
+      "tamLetra": 34
+    },
+    {
+      "tipo": "arco",
+      "metrica": "gpuUsage",
+      "x": 240,
+      "y": 196,
+      "radio": 172,
+      "grosor": 18,
+      "inicio": 135,
+      "fin": 405,
+      "color": [
+        "#3DE8FF",
+        "#C6FF3D"
+      ],
+      "colorFondo": "rgba(255,255,255,0.08)",
+      "extremos": "round",
+      "min": 0,
+      "max": 100,
+      "brillo": {
+        "color": "rgba(198,255,61,0.45)",
+        "radio": 16
+      }
+    },
+    {
+      "tipo": "texto",
+      "texto": "FPS",
+      "x": 240,
+      "y": 92,
+      "tam": 46,
+      "color": "#C6FF3D"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "fps",
+      "sufijo": "",
+      "x": 240,
+      "y": 262,
+      "tam": 210,
+      "color": "#FFFFFF",
+      "brillo": {
+        "color": "rgba(198,255,61,0.55)",
+        "radio": 18
+      }
+    },
+    {
+      "tipo": "texto",
+      "texto": "USO GPU",
+      "x": 240,
+      "y": 318,
+      "tam": 28,
+      "color": "#7E8794"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "cpuTemp",
+      "sufijo": "°",
+      "x": 110,
+      "y": 462,
+      "tam": 92,
+      "color": "#FFFFFF",
+      "tamSufijo": 92
+    },
+    {
+      "tipo": "texto",
+      "texto": "CPU",
+      "x": 110,
+      "y": 392,
+      "tam": 30,
+      "color": "#7E8794"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "gpuTemp",
+      "sufijo": "°",
+      "x": 370,
+      "y": 462,
+      "tam": 92,
+      "color": "#FFFFFF",
+      "tamSufijo": 92
+    },
+    {
+      "tipo": "texto",
+      "texto": "GPU",
+      "x": 370,
+      "y": 392,
+      "tam": 30,
+      "color": "#7E8794"
+    }
+  ],
+  "modoJuego": {
+    "ahorro": true,
+    "fps": 5
+  }
+}

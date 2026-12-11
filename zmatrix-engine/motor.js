@@ -14,6 +14,8 @@ const { Medios, formatearCancion } = require('./medios');
 const { Clima, describirClima, dibujarIconoClima } = require('./clima');
 const { crearSensores, buscarPorNombre } = require('./sensores');
 const { Sistema } = require('./particulas');
+const { EscenaClima, condicionEscena } = require('./escena-clima');
+const { dibujarAnalogico } = require('./reloj-analogico');
 const { Visualizador } = require('./musica');
 const { dibujarIcono } = require('./iconos');
 const { existeOptimizada } = require('./optimizar');
@@ -415,7 +417,8 @@ class Motor {
 
   // Elementos que se mueven solos (sin video detras): necesitan fps altos para verse fluidos
   get conMovimiento() {
-    return this.diseno.elementos.some((e) => (e.tipo === 'particulas' || e.tipo === 'musica' || (e.tipo === 'forma' && e.video)) && e.activo !== false);
+    return this.diseno.elementos.some((e) => (e.tipo === 'particulas' || e.tipo === 'musica' || e.tipo === 'escena' || (e.tipo === 'analogico' && e.barrido && e.segundero !== false)
+      || (e.tipo === 'forma' && e.video)) && e.activo !== false);
   }
 
   get tieneAnimaciones() { return this.diseno.elementos.some((e) => e.tipo === 'icono' && e.animacion && e.activo !== false); }
@@ -604,7 +607,8 @@ class Motor {
       || (e.visibleSi && e.visibleSi.metrica === 'cancionProgreso') || (e.ocultarSi && e.ocultarSi.metrica === 'cancionProgreso')));
   }
   usaClima(d = this.diseno) {
-    return d.elementos.some((e) => e.activo !== false && (e.tipo === 'clima' || (e.metrica && String(e.metrica).startsWith('clima'))));
+    return d.elementos.some((e) => e.activo !== false && (e.tipo === 'clima' || (e.tipo === 'escena' && (!e.condicion || e.condicion === 'auto' || !e.dia || e.dia === 'auto'))
+      || (e.metrica && String(e.metrica).startsWith('clima'))));
   }
   revisarClima() {
     const c = (this.diseno.sensores || {}).clima || {};
@@ -956,7 +960,8 @@ class Motor {
           r = caja(e.x - w / 2, e.y - h / 2, w, h);
           break;
         }
-        case 'particulas': r = caja(e.x || 0, e.y || 0, e.ancho || W, e.alto || H); break;
+        case 'particulas': case 'escena': r = caja(e.x || 0, e.y || 0, e.ancho || W, e.alto || H); break;
+        case 'analogico': { const t = e.tam || 300; r = caja((e.x != null ? e.x : 240) - t / 2, (e.y != null ? e.y : 240) - t / 2, t, t); break; }
         case 'icono': { const t = (e.tam || 64) * (e.animacion === 'latir' ? 1.16 : 1); r = caja((e.x != null ? e.x : 240) - t / 2, (e.y != null ? e.y : 240) - t / 2, t, t); break; }
         case 'musica': {
           if (e.estilo === 'circular') { const R = (e.radio || 70) + (e.largo || 80); r = caja((e.x != null ? e.x : 240) - R, (e.y != null ? e.y : 240) - R, 2 * R, 2 * R); }
@@ -1167,6 +1172,22 @@ class Motor {
         break;
       }
       case 'grafica': this.dibujarGrafica(c, e); break;
+      case 'escena': {
+        // fondo animado del clima; se recrea solo si cambia su tamano o su semilla (moverlo no lo reinicia)
+        const k = this.claveElemento(e, i) + '|escena|' + JSON.stringify([e.ancho, e.alto, e.semilla]);
+        let esc = this.sistemas.get(k);
+        if (!esc) { esc = new EscenaClima(e, W, H); this.sistemas.set(k, esc); }
+        const { cond, noche } = condicionEscena(e, this.clima ? this.clima.datos : null);
+        if (!this.animPausadas) esc.avanzar(this.dtAnim || 0, e.velocidad != null ? e.velocidad : 1);
+        c.save();
+        if (e.opacidad != null) c.globalAlpha *= e.opacidad;
+        esc.dibujar(c, e.x || 0, e.y || 0, cond, noche, e.cielo !== false);
+        c.restore();
+        break;
+      }
+      case 'analogico':
+        this.conBrillo(e, (k) => dibujarAnalogico(k, e, new Date(), this.diseno.fuente || 'Saira-Bold'));
+        break;
       case 'clima': {
         const d = this.clima ? this.clima.datos : {};
         const info = describirClima(d.climaCodigo, d.climaDia == null ? 1 : d.climaDia);

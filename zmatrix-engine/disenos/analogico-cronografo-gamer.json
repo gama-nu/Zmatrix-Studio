@@ -1,0 +1,64 @@
+{
+  "fps": "auto",
+  "calidad": 95,
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "Rajdhani-Bold",
+  "fondo": {
+    "tipo": "color",
+    "color": "#05070A"
+  },
+  "elementos": [
+    {
+      "tipo": "analogico",
+      "x": 240,
+      "y": 240,
+      "tam": 470,
+      "segundero": true,
+      "estilo": "cronografo",
+      "color": "#E8EAED",
+      "color2": "#C6FF3D",
+      "colorFondo": "#0B0E12"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "cpuTemp",
+      "sufijo": "°",
+      "x": 240,
+      "y": 176,
+      "tam": 34,
+      "color": "#C6FF3D",
+      "tamSufijo": 34
+    },
+    {
+      "tipo": "texto",
+      "texto": "CPU",
+      "x": 240,
+      "y": 140,
+      "tam": 18,
+      "color": "#7E8794"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "gpuTemp",
+      "sufijo": "°",
+      "x": 240,
+      "y": 344,
+      "tam": 34,
+      "color": "#3DE8FF",
+      "tamSufijo": 34
+    },
+    {
+      "tipo": "texto",
+      "texto": "GPU",
+      "x": 240,
+      "y": 308,
+      "tam": 18,
+      "color": "#7E8794"
+    }
+  ],
+  "modoJuego": {
+    "ahorro": true,
+    "fps": 5
+  }
+}

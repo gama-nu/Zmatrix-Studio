@@ -353,13 +353,13 @@ function campoSincronizar() {
 // Que significa "Auto" con el fondo actual (lo mismo que decide el motor)
 function notaFps(d) {
   const t = d.fondo.tipo, video = t === 'video' || t === 'gif';
-  const part = d.elementos.some((x) => x.tipo === 'particulas' && x.activo !== false);
+  const part = d.elementos.some((x) => (x.tipo === 'particulas' || x.tipo === 'escena' || (x.tipo === 'analogico' && x.barrido && x.segundero !== false)) && x.activo !== false);
   const musica = d.elementos.some((x) => x.tipo === 'musica' && x.activo !== false);
   let txt;
   if (d.fps !== 'auto' && d.fps != null) txt = `Se envían ${d.fps} cuadros por segundo con cualquier fondo.`;
   else if (video) txt = 'Auto: los cuadros por segundo del propio video (lo más fluido).';
   else if (musica) txt = 'Auto: 30 cuadros por segundo, para que la música se vea fluida.';
-  else if (part) txt = 'Auto: 24 cuadros por segundo, para que las partículas se vean fluidas.';
+  else if (part) txt = 'Auto: 24 cuadros por segundo, para que las animaciones se vean fluidas.';
   else txt = 'Auto: 10 cuadros por segundo (no hay nada que se mueva solo; la hora y las métricas se ven suaves). Con partículas sube a 24.';
   return el('p', { class: 'nota', style: 'grid-column:1/-1' }, txt);
 }
@@ -878,10 +878,10 @@ function agregar(tipo, extra) {
   // los textos nuevos siguen la fuente del diseno; si el diseno no tiene, usan la de Zmatrix
   if (['hora', 'valor', 'texto'].includes(tipo) && !E.diseno.fuente) nuevo.fuente = F;
   cambiar((d) => {
-    if (tipo === 'particulas') d.elementos.unshift(nuevo);
+    if (tipo === 'particulas' || tipo === 'escena') d.elementos.unshift(nuevo); // fondos animados: al fondo
     else d.elementos.push(nuevo);
   }, { render: 'nada' });
-  seleccionar(tipo === 'particulas' ? 0 : E.diseno.elementos.length - 1);
+  seleccionar(tipo === 'particulas' || tipo === 'escena' ? 0 : E.diseno.elementos.length - 1);
 }
 function borrar() {
   const idx = seleccion();
@@ -1067,7 +1067,7 @@ function seleccionable(i, permitirOculto = false) {
   if (!l || !e || e.activo === false) return false;
   if (e.bloqueado) return false; // bloqueado: solo desde la lista de capas
   if (l.visible === false && !permitirOculto) return false; // oculto ahora por su condicion
-  if (e.tipo === 'particulas' && !(e.ancho && e.ancho < 480)) return false;
+  if ((e.tipo === 'particulas' || e.tipo === 'escena') && !(e.ancho && e.ancho < 480)) return false;
   if (e.tipo === 'musica' && ['tunel', 'synthwave', 'plasma'].includes(e.estilo) && !((e.ancho || 480) < 480)) return false;
   if (e.tipo === 'musica' && !['circular', 'anillos', 'espiral'].includes(e.estilo) && (e.ancho || 0) >= 480 && (e.alto || 0) >= 400) return false;
   if (e.tipo === 'musica' && (e.estilo === 'anillos' || e.estilo === 'espiral') && (e.radio || 220) >= 180) return false;
@@ -1100,7 +1100,7 @@ function esquinaBajo(p) {
   return null;
 }
 const TIPO_TEXTO = new Set(['texto', 'hora', 'valor', 'metrica']);
-const PROPORCIONAL = new Set([...TIPO_TEXTO, 'arco', 'icono', 'portada', 'cancion', 'clima']); // se agrandan parejo (sin deformar)
+const PROPORCIONAL = new Set([...TIPO_TEXTO, 'arco', 'icono', 'portada', 'cancion', 'clima', 'analogico']); // se agrandan parejo (sin deformar)
 const red = (n, paso = 0.5) => Math.round(n / paso) * paso;
 // Aplica la escala (sx, sy) con centro en el punto fijo F a una copia del elemento original.
 // l0: medidas del elemento al empezar (para los que no guardan ancho/alto)
@@ -1114,8 +1114,8 @@ function escalarElemento(o, F, sx, sy, l0) {
     const def = e.tipo === 'metrica' ? 80 : e.tipo === 'valor' ? 48 : 40;
     e.tam = Math.max(6, Math.round((o.tam || def) * s));
     for (const k of ['tamSufijo', 'tamEtiqueta', 'separacion', 'anchoMax']) if (o[k] != null) e[k] = Math.max(0, Math.round(o[k] * s));
-  } else if (e.tipo === 'icono' || e.tipo === 'portada' || e.tipo === 'clima') {
-    e.tam = Math.max(8, Math.round((o.tam || (e.tipo === 'icono' ? 64 : 120)) * s));
+  } else if (e.tipo === 'icono' || e.tipo === 'portada' || e.tipo === 'clima' || e.tipo === 'analogico') {
+    e.tam = Math.max(8, Math.round((o.tam || (e.tipo === 'icono' ? 64 : e.tipo === 'analogico' ? 300 : 120)) * s));
   } else if (e.tipo === 'cancion') {
     e.tam = Math.max(6, Math.round((o.tam || 32) * s));
     if (o.ancho) e.ancho = Math.max(10, Math.round(o.ancho * s));
