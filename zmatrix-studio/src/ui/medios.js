@@ -41,6 +41,7 @@ function etiquetas(m) {
     else out.push(['ambar', 'Sin convertir']);
     if (m.convertido) out.push(m.original ? ['', 'Con original'] : ['', 'Sin original']);
   } else out.push(['', 'Imagen']);
+  if (m.app) out.push(['', 'Incluido con Zmatrix']);
   return out.map(([c, t]) => C.el('span', { class: 'etiqueta ' + c }, t));
 }
 function textoUsos(m) {
@@ -68,7 +69,7 @@ function pintarVista() {
   cont.textContent = '';
   const ms = estado.medios.slice().sort((a, b) => String(b.actualizado || b.creado || '').localeCompare(String(a.actualizado || a.creado || '')));
   const total = ms.reduce((s, m) => s + m.bytes + m.bytesOriginal, 0);
-  const originales = ms.reduce((s, m) => s + m.bytesOriginal + (esVideo(m) && !m.convertido ? m.bytes : 0), 0);
+  const originales = ms.reduce((s, m) => s + m.bytesOriginal + (esVideo(m) && !m.convertido && !m.app ? m.bytes : 0), 0);
   const sinUso = ms.filter((m) => !m.usos.length);
   cont.append(
     C.el('div', { class: 'ajustes-cab' },
@@ -93,13 +94,13 @@ function pintarVista() {
 function tarjeta(m) {
   const b = (txt, fn, cls = 'control chico', titulo = '') => C.el('button', { class: cls, type: 'button', title: titulo, onclick: fn }, txt);
   const acciones = [];
-  if (esVideo(m)) {
+  if (esVideo(m) && !m.app) {
     if (!m.convertido) acciones.push(b('Convertir…', () => editarMedio(m), 'control chico', 'Crea la versión 480×480 (eliges tramo y encuadre). Puedes conservar este original o borrarlo.'));
     else acciones.push(b('Editar…', () => editarMedio(m), 'control chico', m.original ? 'Cambiar tramo o encuadre desde el original' : 'Sin original: solo se puede recortar dentro de lo ya convertido'));
     if (m.convertido && m.original) acciones.push(b('Borrar original', () => borrarOriginal(m), 'control chico', 'Libera ' + MB(m.bytesOriginal) + '. Después solo podrás recortar dentro de lo convertido.'));
   }
   acciones.push(b('Ver en carpeta', () => window.zm.biblioteca.mostrar(m.archivo)));
-  acciones.push(b('Eliminar…', () => eliminarMedio(m), 'control chico peligro'));
+  if (!m.app) acciones.push(b('Eliminar…', () => eliminarMedio(m), 'control chico peligro'));
   return C.el('div', { class: 'tarjeta medio' + (m.usos.length ? '' : ' sin-uso'), 'data-id': m.id },
     miniatura(m),
     C.el('div', { class: 'medio-info' },

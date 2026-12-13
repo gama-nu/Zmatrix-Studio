@@ -7,7 +7,7 @@
   "fondo": {
     "tipo": "video",
     "color": "#000000",
-    "ruta": "media/loop-suave.mp4"
+    "ruta": "media/loop-suave-480-f9c03532.mkv"
   },
   "modoJuego": {
     "ahorro": true,

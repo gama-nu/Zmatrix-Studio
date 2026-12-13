@@ -741,11 +741,12 @@ function cuadroVideo(abs, seg) {
 }
 async function miniaturaMedio(e) {
   const { nativeImage } = require('electron');
-  const abs = biblioteca.aAbs(DATOS_DIR, e.archivo);
+  const abs = e.app ? rutaMedio(e.archivo) : biblioteca.aAbs(DATOS_DIR, e.archivo);
   let mt = 0;
   try { mt = Math.round(fs.statSync(abs).mtimeMs); } catch (_) { return null; }
   const dir = path.join(DATOS_DIR, 'miniaturas', 'medios');
-  const archivo = path.join(dir, `${e.id}-${mt}.jpg`);
+  const base = String(e.id).replace(/[^\w.-]+/g, '_');
+  const archivo = path.join(dir, `${base}-${mt}.jpg`);
   if (fs.existsSync(archivo)) return 'data:image/jpeg;base64,' + fs.readFileSync(archivo).toString('base64');
   let img = null;
   if (e.tipo === 'imagen') {
@@ -760,7 +761,7 @@ async function miniaturaMedio(e) {
   const jpg = img.toJPEG(82);
   try {
     fs.mkdirSync(dir, { recursive: true });
-    for (const f of fs.readdirSync(dir)) if (f.startsWith(e.id + '-')) fs.unlinkSync(path.join(dir, f)); // versiones viejas
+    for (const f of fs.readdirSync(dir)) if (f.startsWith(base + '-')) fs.unlinkSync(path.join(dir, f)); // versiones viejas
     fs.writeFileSync(archivo, jpg);
   } catch (_) {}
   return 'data:image/jpeg;base64,' + jpg.toString('base64');
@@ -806,12 +807,19 @@ function aplicarReemplazo(rep) {
 }
 
 let trabajoBib = null;
+const mediosApp = new Map();     // medios de muestra de la app (solo lectura) de la ultima lista
+const duracionesApp = new Map();
 const elegidos = new Map(); // ficha -> ruta del archivo elegido en el dialogo (la ventana nunca manda rutas)
 function registrarBiblioteca() {
   ipcMain.handle('biblioteca:listar', async () => {
-    const r = biblioteca.listar(DATOS_DIR, DISENOS_DIR);
+    const r = biblioteca.listar(DATOS_DIR, DISENOS_DIR, { appDir: MOTOR_DIR });
+    for (const m of r.medios) if (m.app) { mediosApp.set(m.id, m); if (m.tipo !== 'imagen' && duracionesApp.has(m.id)) Object.assign(m, duracionesApp.get(m.id)); }
+    for (const m of r.medios.filter((x) => x.app && x.tipo !== 'imagen' && x.duracion == null)) {
+      const s = await sondear(rutaMedio(m.archivo));
+      duracionesApp.set(m.id, s); Object.assign(m, s);
+    }
     // la duracion se averigua una vez y se guarda en el indice
-    const faltan = r.medios.filter((m) => m.tipo !== 'imagen' && m.duracion == null);
+    const faltan = r.medios.filter((m) => !m.app && m.tipo !== 'imagen' && m.duracion == null);
     if (faltan.length) {
       const ind = biblioteca.leerIndice(DATOS_DIR);
       for (const m of faltan) {
@@ -825,7 +833,7 @@ function registrarBiblioteca() {
     return { ...r, cache: biblioteca.pesoCache(DATOS_DIR), trabajando: !!trabajoBib };
   });
   ipcMain.handle('biblioteca:miniatura', async (_e, id) => {
-    const e = biblioteca.leerIndice(DATOS_DIR).medios.find((m) => m.id === id);
+    const e = mediosApp.get(id) || biblioteca.leerIndice(DATOS_DIR).medios.find((m) => m.id === id);
     return e ? miniaturaMedio(e).catch(() => null) : null;
   });
   // Elegir un archivo de la PC para importarlo: todavia no se copia nada (eso pasa al aceptar)
@@ -882,7 +890,7 @@ function registrarBiblioteca() {
   });
   ipcMain.handle('biblioteca:limpiarCache', () => limpiarCacheSinUso());
   ipcMain.handle('biblioteca:mostrar', (_e, rel) => {
-    const abs = typeof rel === 'string' && rel ? biblioteca.aAbs(DATOS_DIR, rel) : path.join(DATOS_DIR, biblioteca.CARPETA);
+    const abs = typeof rel === 'string' && rel ? (rutaMedio(rel) || biblioteca.aAbs(DATOS_DIR, rel)) : path.join(DATOS_DIR, biblioteca.CARPETA);
     if (fs.existsSync(abs) && fs.statSync(abs).isFile()) shell.showItemInFolder(abs); else shell.openPath(path.join(DATOS_DIR, biblioteca.CARPETA));
     return true;
   });

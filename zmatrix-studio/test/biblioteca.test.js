@@ -274,3 +274,23 @@ test('limpiar cache: borra solo las copias .mkv que ningun diseno necesita', () 
     assert.ok(fs.existsSync(path.join(cache, 'Cache_Data', 'index')) && fs.existsSync(path.join(cache, 'No_Vary_Search')));
   } finally { fs.rmSync(c.raiz, { recursive: true, force: true }); }
 });
+
+test('los medios de muestra de la app que usan los disenos se ven en Medios (solo lectura)', () => {
+  const c = carpetas();
+  try {
+    const { disenosDir, guardar } = conDisenos(c);
+    fs.writeFileSync(path.join(c.appDir, 'media', 'fondo-480-1a2b3c4d.mkv'), 'mkv');
+    fs.writeFileSync(path.join(c.appDir, 'media', 'sin-uso.mp4'), 'x');
+    fs.writeFileSync(path.join(c.appDir, 'media', 'mio.mp4'), 'app');
+    fs.mkdirSync(path.join(c.datosDir, 'media'), { recursive: true });
+    fs.writeFileSync(path.join(c.datosDir, 'media', 'mio.mp4'), 'copia del usuario');
+    guardar('A', { fondo: { tipo: 'video', ruta: 'media/fondo-480-1a2b3c4d.mkv' }, elementos: [] });
+    guardar('B', { fondo: { tipo: 'video', ruta: 'media/mio.mp4' }, elementos: [] });
+    const r = listar(c.datosDir, disenosDir, { appDir: c.appDir });
+    const app = r.medios.filter((m) => m.app);
+    assert.deepStrictEqual(app.map((m) => [m.archivo, m.nombre, m.convertido]), [['media/fondo-480-1a2b3c4d.mkv', 'fondo', true]]);
+    assert.deepStrictEqual(app[0].usos, [{ nombre: 'A', papelera: false }]);
+    assert.strictEqual(r.medios.filter((m) => m.archivo === 'media/mio.mp4').length, 1, 'la copia del usuario manda');
+    assert.ok(!leerIndice(c.datosDir).medios.some((m) => m.app), 'no entran al indice');
+  } finally { fs.rmSync(c.raiz, { recursive: true, force: true }); }
+});

@@ -12,7 +12,7 @@
   },
   "fondo": {
     "tipo": "video",
-    "ruta": "media/nebulosas.mp4",
+    "ruta": "media/13820343_3840_2160_30fps-480-96f639d7.mkv",
     "ajuste": "cover",
     "color": "#000000"
   },
@@ -20,8 +20,8 @@
     {
       "tipo": "musica",
       "estilo": "plasma",
-      "x": -6,
-      "y": -6,
+      "x": 0,
+      "y": 0,
       "ancho": 480,
       "alto": 480,
       "barras": 64,
@@ -39,7 +39,7 @@
       },
       "retardo": 3,
       "opacidad": 1,
-      "radio": 200,
+      "radio": 150,
       "largo": 80,
       "brillo": 14,
       "arcoiris": true,

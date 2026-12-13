@@ -1,6 +1,6 @@
 {
   "name": "zmatrix-engine",
-  "version": "1.7.6",
+  "version": "1.8.0",
   "description": "Motor de render y envio para el LCD MasterLiquid 360 (480x480)",
   "main": "motor.js",
   "license": "MIT",

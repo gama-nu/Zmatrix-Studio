@@ -217,8 +217,10 @@ function usos(datosDir, disenosDir) {
 
 const tamano = (abs) => { try { return fs.statSync(abs).size; } catch (_) { return 0; } };
 
-// Lista para la pestaña Medios: cada entrada con pesos y en que disenos se usa
-function listar(datosDir, disenosDir) {
+// Lista para la pestaña Medios: cada entrada con pesos y en que disenos se usa.
+// appDir (zmatrix-engine): sus medios de muestra (los que usan los disenos predeterminados) se muestran
+// tambien, de solo lectura (app: true): no estan en el indice y no se pueden borrar ni convertir alli.
+function listar(datosDir, disenosDir, { appDir = null } = {}) {
   const ind = sincronizar(datosDir);
   const u = usos(datosDir, disenosDir);
   const medios = ind.medios.map((m) => {
@@ -226,6 +228,19 @@ function listar(datosDir, disenosDir) {
     const bytesOriginal = m.original ? tamano(aAbs(datosDir, m.original)) : 0;
     return { ...m, bytes, bytesOriginal, usos: u.get(m.archivo) || [] };
   });
+  if (appDir) {
+    const ya = new Set(ind.medios.flatMap((m) => [m.archivo, m.original]).filter(Boolean));
+    let lista = [];
+    try { lista = fs.readdirSync(path.join(appDir, CARPETA), { withFileTypes: true }); } catch (_) {}
+    for (const e of lista) {
+      const rel = CARPETA + '/' + e.name;
+      const tipo = e.isFile() && !e.name.startsWith('.') ? tipoDe(e.name) : null;
+      // en los datos manda la copia del usuario (misma ruta); lo que ningun diseno usa no se muestra
+      if (!tipo || ya.has(rel) || fs.existsSync(aAbs(datosDir, rel)) || !u.has(rel)) continue;
+      medios.push({ id: 'app:' + e.name, app: true, nombre: path.basename(e.name, path.extname(e.name)).replace(/-(480-)?[0-9a-f]{8}$/, ''), tipo,
+        archivo: rel, original: null, convertido: /\.mkv$/i.test(e.name), bytes: tamano(path.join(appDir, CARPETA, e.name)), bytesOriginal: 0, usos: u.get(rel) });
+    }
+  }
   return { medios, pendientes: ind.pendientes.length };
 }
 

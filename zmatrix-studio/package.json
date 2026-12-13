@@ -1,6 +1,6 @@
 {
   "name": "zmatrix-studio",
-  "version": "0.10.5",
+  "version": "0.11.0",
   "description": "Editor para la pantalla LCD de la MasterLiquid 360",
   "main": "src/main.js",
   "license": "MIT",

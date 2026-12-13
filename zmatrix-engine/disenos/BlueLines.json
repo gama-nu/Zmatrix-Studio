@@ -1,0 +1,17 @@
+{
+  "calidad": 100,
+  "fps": "auto",
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "Saira-Bold",
+  "fondo": {
+    "tipo": "video",
+    "color": "#000000",
+    "ruta": "media/13820343_3840_2160_30fps-480-96f639d7.mkv"
+  },
+  "modoJuego": {
+    "ahorro": true,
+    "fps": 4
+  },
+  "elementos": []
+}
