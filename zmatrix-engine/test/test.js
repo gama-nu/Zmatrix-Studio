@@ -1227,6 +1227,25 @@ test('cache de video: si h264_mf no esta o falla, la copia sale en MJPEG y el mo
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('conversion con destino propio (biblioteca de medios): tramo y 480x480 en el archivo pedido', async () => {
+  const { spawnSync } = require('child_process');
+  const ffmpegDev = require('ffmpeg-static');
+  const { optimizar } = require('../optimizar');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zm-destino-'));
+  const src = path.join(dir, 'fuente.mp4');
+  spawnSync(ffmpegDev, ['-y', '-f', 'lavfi', '-i', 'testsrc=size=640x360:rate=10:duration=4', '-pix_fmt', 'yuv420p', src]);
+  try {
+    const destino = path.join(dir, 'media', 'mio-1234.mkv');
+    fs.mkdirSync(path.dirname(destino));
+    const r = await optimizar(src, { ajuste: 'contain', inicio: 1, fin: 3 }, dir, () => {}, { destino, codificadores: ['mjpeg'] }).promesa;
+    assert.strictEqual(r, destino);
+    const info = spawnSync(ffmpegDev, ['-hide_banner', '-i', destino], { encoding: 'utf8' }).stderr;
+    assert.match(info, /480x480/);
+    assert.match(info, /Duration: 00:00:0(1\.9|2\.0)/);
+    assert.ok(!fs.existsSync(path.join(dir, 'cache')), 'no usa cache/');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('arranque: el motor no espera a LibreHardwareMonitor (antes la app se rendia: "el servicio no respondio")', async () => {
   // LHM "abre" pero nunca responde (como sin .NET instalado): antes iniciar() tardaba ~35 s
   const m = new Motor({ fondo: { tipo: 'color', color: '#000' }, elementos: [], sensores: { origen: 'lhm', lhmUrl: 'http://127.0.0.1:1/data.json',

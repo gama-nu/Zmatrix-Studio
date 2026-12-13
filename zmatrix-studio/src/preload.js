@@ -2,7 +2,7 @@
 // Puente seguro: la ventana solo puede usar estas funciones (sin acceso directo a archivos ni USB)
 const { contextBridge, ipcRenderer } = require('electron');
 
-const EVENTOS = ['cuadro', 'estado', 'stats', 'modo', 'error', 'faltan', 'optimizar', 'bandeja:abrir', 'bandeja:lcd', 'audio', 'auto:estado', 'auto:config', 'motor:reiniciado', 'carrusel:estado', 'pantalla:estado', 'actualizacion:estado'];
+const EVENTOS = ['cuadro', 'estado', 'stats', 'modo', 'error', 'faltan', 'optimizar', 'bandeja:abrir', 'bandeja:lcd', 'audio', 'auto:estado', 'auto:config', 'motor:reiniciado', 'carrusel:estado', 'pantalla:estado', 'actualizacion:estado', 'biblioteca:progreso', 'biblioteca:reemplazo'];
 
 contextBridge.exposeInMainWorld('zm', {
   listarDisenos: () => ipcRenderer.invoke('disenos:listar'),
@@ -51,6 +51,16 @@ contextBridge.exposeInMainWorld('zm', {
   lcd: (activo) => ipcRenderer.invoke('motor:lcd', activo),
   info: () => ipcRenderer.invoke('app:info'),
   elegirMedio: (tipo) => ipcRenderer.invoke('media:elegir', tipo),
+  biblioteca: {
+    listar: () => ipcRenderer.invoke('biblioteca:listar'),
+    miniatura: (id) => ipcRenderer.invoke('biblioteca:miniatura', id),
+    elegirArchivo: (tipo, rutaPrueba) => ipcRenderer.invoke('biblioteca:elegirArchivo', tipo, rutaPrueba),
+    importar: (o) => ipcRenderer.invoke('biblioteca:importar', o),
+    cancelar: () => ipcRenderer.invoke('biblioteca:cancelar'),
+    eliminar: (id, soloOriginal) => ipcRenderer.invoke('biblioteca:eliminar', id, soloOriginal),
+    limpiarCache: () => ipcRenderer.invoke('biblioteca:limpiarCache'),
+    mostrar: (rel) => ipcRenderer.invoke('biblioteca:mostrar', rel),
+  },
   on: (canal, cb) => {
     if (!EVENTOS.includes(canal)) throw new Error('evento no permitido: ' + canal);
     ipcRenderer.on(canal, (_e, ...args) => cb(...args));

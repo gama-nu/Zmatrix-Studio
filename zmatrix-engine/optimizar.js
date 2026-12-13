@@ -71,8 +71,10 @@ function ordenCodificadores(disponibles = codificadores()) {
   return orden.length ? orden : ['mjpeg'];
 }
 
+// opc.destino: ruta del archivo final (la biblioteca de medios de la app guarda ahi sus videos ya convertidos);
+// sin el, la copia va a cache/ con un nombre que depende del original y del ajuste.
 function optimizar(rutaAbs, fondo, baseDir, alProgreso = () => {}, opc = {}) {
-  const destino = rutaOptimizada(rutaAbs, fondo, baseDir);
+  const destino = opc.destino ? (fs.existsSync(rutaAbs) ? opc.destino : null) : rutaOptimizada(rutaAbs, fondo, baseDir);
   if (!destino) return { promesa: Promise.reject(new Error('No existe el archivo: ' + rutaAbs)), cancelar() {} };
   if (fs.existsSync(destino)) { alProgreso(1); return { promesa: Promise.resolve(destino), cancelar() {} }; }
   fs.mkdirSync(path.dirname(destino), { recursive: true });

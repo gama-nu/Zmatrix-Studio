@@ -59,6 +59,7 @@ const GUIAS = [
   ['Grupos con nombre', 'Elige 2 o más elementos y pulsa Ctrl + G (o «Agrupar…» en el panel derecho). En la lista de capas el grupo se puede plegar, renombrar con doble clic o desagrupar con ⊟.'],
   ['Bloquear', 'Un elemento bloqueado (por ejemplo, un fondo o un panel) no se mueve por accidente: no se elige en la pantalla, pero sí desde la lista de capas para cambiar sus opciones.'],
   ['Inspector con varios elegidos', 'Alinear (izquierda, centro, derecha, arriba, medio, abajo), repartir con el mismo espacio, centrar en pantalla, agrupar y pegar estilo a todos.'],
+  ['Medios', 'Tus videos, GIF e imágenes viven en la pestaña «Medios» y se reusan en cualquier diseño sin duplicarse. Al importar un video eliges el tramo y el encuadre y se guarda en 480×480 (pesa poco y gasta menos CPU). Con «Conservar original» puedes cambiar el tramo después; sin él, solo recortar dentro de lo convertido. Ahí mismo borras lo que ya no usas para liberar espacio.'],
   ['Cambio automático', 'En Inicio puedes hacer que el LCD cambie solo de diseño al jugar, al sonar música o a ciertas horas. Se pausa mientras editas.'],
   ['Si algo falla', 'En Ajustes → Acerca de, «Crear diagnóstico» guarda un archivo .txt en tu Escritorio con lo necesario para encontrar el problema. Mándalo tal cual.'],
 ];

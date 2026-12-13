@@ -153,6 +153,10 @@ function optimizarFondo(diseno) {
   if (!optimizarMod) return;
   const f = diseno && diseno.fondo;
   if (!f || (f.tipo !== 'video' && f.tipo !== 'gif') || !f.ruta || f.optimizar === false) return;
+  // un medio ya convertido por la biblioteca (480x480 y su tramo) se usa tal cual, sin otra copia en cache\
+  if (!(Number(f.inicio) > 0) && !(Number(f.fin) > 0) && !f.recorte) {
+    try { if (biblioteca.leerIndice(DATOS_DIR).medios.some((m) => m.convertido && m.archivo === f.ruta)) return; } catch (_) {}
+  }
   const origen = rutaMedio(f.ruta);
   const destino = optimizarMod.rutaOptimizada(origen, f, DATOS_DIR);
   if (!destino || fs.existsSync(destino)) return;
@@ -166,6 +170,7 @@ function optimizarFondo(diseno) {
     trabajo = null;
     if (motor) motor.recargarFondo(); // el motor pasa a la copia ligera
     enviarVentana('optimizar', { estado: 'listo', archivo });
+    setTimeout(limpiarCacheSinUso, 3000); // la copia de un tramo anterior ya no hace falta
   }).catch((e) => {
     if (trabajo && trabajo.clave === destino) trabajo = null;
     if (e.message !== 'cancelado') enviarVentana('optimizar', { estado: 'error', archivo, mensaje: e.message });
@@ -707,6 +712,180 @@ function registrarApi() {
       throw new Error('No pude copiar el archivo a la carpeta de Zmatrix: ' + e.message);
     }
   });
+  registrarBiblioteca();
+}
+
+/* ---------- Biblioteca de medios (pestaña Medios), ver src/biblioteca.js ---------- */
+const ffmpegRuta = () => { try { return motorMod('ffmpeg').ffmpeg(); } catch (_) { return 'ffmpeg'; } };
+// Duracion y tamano de un video (lo que imprime ffmpeg -i; nuestro ffmpeg no trae ffprobe)
+function sondear(abs) {
+  return new Promise((ok) => execFile(ffmpegRuta(), ['-hide_banner', '-i', abs], { windowsHide: true, timeout: 15000 }, (_err, _o, stderr) => {
+    const t = String(stderr || '');
+    const d = /Duration: (\d+):(\d+):(\d+(?:\.\d+)?)/.exec(t);
+    const v = /Stream.*Video:.*?(\d{2,5})x(\d{2,5})/.exec(t);
+    ok({ duracion: d ? +d[1] * 3600 + +d[2] * 60 + +d[3] : null, ancho: v ? +v[1] : null, alto: v ? +v[2] : null });
+  }));
+}
+// Un cuadro del video (o la imagen) en 200x200 como JPEG (data:). Se guarda en miniaturas\medios
+const MINI = 200;
+function cuadroVideo(abs, seg) {
+  return new Promise((ok) => {
+    const { spawn } = require('child_process');
+    const p = spawn(ffmpegRuta(), ['-hide_banner', '-v', 'error', ...(seg > 0 ? ['-ss', String(seg)] : []), '-i', abs, '-frames:v', '1', '-an',
+      '-vf', `scale=${MINI}:${MINI}:force_original_aspect_ratio=increase,crop=${MINI}:${MINI},format=bgra`, '-f', 'rawvideo', 'pipe:1'], { windowsHide: true });
+    const partes = [];
+    p.stdout.on('data', (b) => partes.push(b));
+    p.on('error', () => ok(null));
+    p.on('close', () => { const b = Buffer.concat(partes); ok(b.length >= MINI * MINI * 4 ? b.subarray(0, MINI * MINI * 4) : null); });
+  });
+}
+async function miniaturaMedio(e) {
+  const { nativeImage } = require('electron');
+  const abs = biblioteca.aAbs(DATOS_DIR, e.archivo);
+  let mt = 0;
+  try { mt = Math.round(fs.statSync(abs).mtimeMs); } catch (_) { return null; }
+  const dir = path.join(DATOS_DIR, 'miniaturas', 'medios');
+  const archivo = path.join(dir, `${e.id}-${mt}.jpg`);
+  if (fs.existsSync(archivo)) return 'data:image/jpeg;base64,' + fs.readFileSync(archivo).toString('base64');
+  let img = null;
+  if (e.tipo === 'imagen') {
+    img = nativeImage.createFromPath(abs);
+    if (!img.isEmpty()) img = img.resize(img.getSize().width >= img.getSize().height ? { height: MINI } : { width: MINI });
+  } else {
+    const seg = e.duracion > 2 ? Math.min(1, e.duracion / 3) : 0;
+    const bgra = (await cuadroVideo(abs, seg)) || (seg ? await cuadroVideo(abs, 0) : null);
+    if (bgra) img = nativeImage.createFromBitmap(bgra, { width: MINI, height: MINI });
+  }
+  if (!img || img.isEmpty()) return null;
+  const jpg = img.toJPEG(82);
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    for (const f of fs.readdirSync(dir)) if (f.startsWith(e.id + '-')) fs.unlinkSync(path.join(dir, f)); // versiones viejas
+    fs.writeFileSync(archivo, jpg);
+  } catch (_) {}
+  return 'data:image/jpeg;base64,' + jpg.toString('base64');
+}
+
+// Copias de cache\ que necesitan los disenos guardados (y el que esta en el LCD): el resto se puede borrar
+function cacheNecesaria() {
+  const set = new Set();
+  if (!optimizarMod) return set;
+  const fondos = biblioteca.leerDisenos(DISENOS_DIR).filter((d) => !d.papelera).map((d) => d.diseno.fondo);
+  if (disenoEnMotor) fondos.push(disenoEnMotor.fondo);
+  for (const f of fondos) {
+    if (!f || (f.tipo !== 'video' && f.tipo !== 'gif') || !f.ruta) continue;
+    const abs = rutaMedio(f.ruta);
+    const r = abs && optimizarMod.rutaOptimizada(abs, f, DATOS_DIR);
+    if (r) set.add(r);
+  }
+  if (trabajo) set.add(trabajo.clave);
+  return set;
+}
+function limpiarCacheSinUso() {
+  try {
+    const r = biblioteca.limpiarCache(DATOS_DIR, cacheNecesaria());
+    if (r.borrados) registro.registrar('INFO', 'app', `cache: ${r.borrados} copias de video sin uso borradas (${(r.bytes / 1048576).toFixed(1)} MB)`);
+    return r;
+  } catch (e) { registro.registrar('AVISO', 'app', 'no pude limpiar la cache: ' + e.message); return { borrados: 0, bytes: 0 }; }
+}
+
+// Una ruta de medio cambio (convertir / editar): el LCD y el editor pasan a la nueva
+function aplicarReemplazo(rep) {
+  if (!rep) return;
+  if (disenoEnMotor && motor) {
+    const d = JSON.parse(JSON.stringify(disenoEnMotor));
+    let cambio = false;
+    for (const [obj, k] of require('./paquete').rutasDe(d)) {
+      if (obj[k] === rep.de) { obj[k] = rep.a; if (obj === d.fondo) { delete obj.inicio; delete obj.fin; if (obj.tipo === 'gif') obj.tipo = 'video'; } cambio = true; }
+    }
+    if (cambio) { disenoEnMotor = d; motor.diseno(conAjustes(d)); }
+  }
+  enviarVentana('biblioteca:reemplazo', rep);
+  // el archivo viejo puede seguir abierto un momento (el LCD lo estaba reproduciendo): se reintenta el borrado
+  setTimeout(() => { try { biblioteca.sincronizar(DATOS_DIR); } catch (_) {} }, 4000);
+}
+
+let trabajoBib = null;
+const elegidos = new Map(); // ficha -> ruta del archivo elegido en el dialogo (la ventana nunca manda rutas)
+function registrarBiblioteca() {
+  ipcMain.handle('biblioteca:listar', async () => {
+    const r = biblioteca.listar(DATOS_DIR, DISENOS_DIR);
+    // la duracion se averigua una vez y se guarda en el indice
+    const faltan = r.medios.filter((m) => m.tipo !== 'imagen' && m.duracion == null);
+    if (faltan.length) {
+      const ind = biblioteca.leerIndice(DATOS_DIR);
+      for (const m of faltan) {
+        const s = await sondear(biblioteca.aAbs(DATOS_DIR, m.archivo));
+        m.duracion = s.duracion; m.ancho = s.ancho; m.alto = s.alto;
+        const e = ind.medios.find((x) => x.id === m.id);
+        if (e) Object.assign(e, { duracion: s.duracion, ancho: s.ancho, alto: s.alto });
+      }
+      try { biblioteca.guardarIndice(DATOS_DIR, ind); } catch (_) {}
+    }
+    return { ...r, cache: biblioteca.pesoCache(DATOS_DIR), trabajando: !!trabajoBib };
+  });
+  ipcMain.handle('biblioteca:miniatura', async (_e, id) => {
+    const e = biblioteca.leerIndice(DATOS_DIR).medios.find((m) => m.id === id);
+    return e ? miniaturaMedio(e).catch(() => null) : null;
+  });
+  // Elegir un archivo de la PC para importarlo: todavia no se copia nada (eso pasa al aceptar)
+  ipcMain.handle('biblioteca:elegirArchivo', async (_e, tipo, rutaPrueba) => {
+    let abs = PRUEBA ? rutaPrueba || PRUEBA.medioArchivo || null : null; // prueba automatica: sin dialogo
+    if (!abs) {
+      const filtros = {
+        imagen: [{ name: 'Imágenes', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
+        video: [{ name: 'Videos y GIF', extensions: ['mp4', 'mkv', 'webm', 'mov', 'avi', 'm4v', 'wmv', 'gif'] }],
+      }[tipo] || [{ name: 'Imágenes, videos y GIF', extensions: ['png', 'jpg', 'jpeg', 'webp', 'mp4', 'mkv', 'webm', 'mov', 'avi', 'm4v', 'wmv', 'gif'] }];
+      const r = await dialog.showOpenDialog(win, { title: 'Importar medio', properties: ['openFile'], filters: filtros });
+      if (r.canceled || !r.filePaths[0]) return null;
+      abs = r.filePaths[0];
+    }
+    const t = biblioteca.tipoDe(abs);
+    if (!t) throw new Error('Ese tipo de archivo no se puede usar');
+    const ficha = require('crypto').randomBytes(8).toString('hex');
+    elegidos.set(ficha, abs);
+    const s = t === 'imagen' ? {} : await sondear(abs);
+    return { ficha, tipo: t, nombre: path.basename(abs, path.extname(abs)), archivo: path.basename(abs), bytes: fs.statSync(abs).size, url: require('url').pathToFileURL(abs).href, ...s };
+  });
+  // Importar (ficha) o volver a convertir / editar uno de la biblioteca (id)
+  ipcMain.handle('biblioteca:importar', async (_e, o = {}) => {
+    if (trabajoBib) throw new Error('Ya se está convirtiendo otro medio');
+    let origen = o.ficha ? elegidos.get(o.ficha) : null;
+    if (!origen && o.id) {
+      const e = biblioteca.sincronizar(DATOS_DIR).medios.find((m) => m.id === o.id);
+      if (!e) throw new Error('Ese medio ya no está en la biblioteca');
+      origen = biblioteca.aAbs(DATOS_DIR, (o.desdeOriginal !== false && e.original) || e.archivo);
+    }
+    if (!origen) throw new Error('Vuelve a elegir el archivo');
+    if (!optimizarMod) throw new Error('El motor no puede convertir videos');
+    const convertir = (de, a, { tramo, ajuste }, prog) => optimizarMod.optimizar(de, { ajuste, ...(tramo ? { inicio: tramo.inicio, fin: tramo.fin } : {}) }, DATOS_DIR, prog, { destino: a });
+    const t = biblioteca.importar(DATOS_DIR, DISENOS_DIR, { origen, nombre: o.nombre, tramo: o.tramo, ajuste: o.ajuste, conservar: !!o.conservar, id: o.id },
+      convertir, (p) => enviarVentana('biblioteca:progreso', { progreso: p }));
+    trabajoBib = t;
+    try {
+      const r = await t.promesa;
+      if (o.ficha) elegidos.delete(o.ficha);
+      registro.registrar('INFO', 'app', `medio ${o.id ? 'convertido de nuevo' : 'importado'}: ${origen} -> ${r.entrada.archivo}${r.reusado ? ' (ya estaba)' : ''}${r.entrada.original ? ' · original: ' + r.entrada.original : ' · sin original'}${r.cambiados.length ? ' · disenos: ' + r.cambiados.join(', ') : ''}`);
+      aplicarReemplazo(r.reemplazo);
+      return r;
+    } catch (e) {
+      if (e.message !== 'cancelado') registro.registrar('ERROR', 'app', 'no pude convertir ' + origen + ': ' + e.message);
+      throw e;
+    } finally { trabajoBib = null; }
+  });
+  ipcMain.handle('biblioteca:cancelar', () => { if (trabajoBib) trabajoBib.cancelar(); return true; });
+  ipcMain.handle('biblioteca:eliminar', (_e, id, soloOriginal) => {
+    const r = biblioteca.eliminar(DATOS_DIR, id, { soloOriginal: !!soloOriginal });
+    registro.registrar('INFO', 'app', `medio ${soloOriginal ? '(solo original) ' : ''}eliminado: ${[...r.borrados, ...r.pendientes].join(', ')} (${(r.bytes / 1048576).toFixed(1)} MB)${r.pendientes.length ? ' · en uso, se borra despues' : ''}`);
+    if (r.pendientes.length) setTimeout(() => { try { biblioteca.sincronizar(DATOS_DIR); } catch (_) {} }, 5000);
+    return r;
+  });
+  ipcMain.handle('biblioteca:limpiarCache', () => limpiarCacheSinUso());
+  ipcMain.handle('biblioteca:mostrar', (_e, rel) => {
+    const abs = typeof rel === 'string' && rel ? biblioteca.aAbs(DATOS_DIR, rel) : path.join(DATOS_DIR, biblioteca.CARPETA);
+    if (fs.existsSync(abs) && fs.statSync(abs).isFile()) shell.showItemInFolder(abs); else shell.openPath(path.join(DATOS_DIR, biblioteca.CARPETA));
+    return true;
+  });
 }
 
 /* ---------- iniciar con Windows ----------
@@ -958,6 +1137,9 @@ async function iniciar() {
   if (!listarDisenos().includes(config.ultimoDiseno)) config.ultimoDiseno = listarDisenos()[0];
   const inicial = PRUEBA && PRUEBA.diseno ? PRUEBA.diseno : config.ultimoDiseno;
   registrarApi();
+  // Biblioteca de medios al dia (lo que ya habia en media\ entra como «original completo") y fuera de cache\
+  // las copias de video que ya ningun diseno usa. Despues de arrancar, sin estorbar al LCD.
+  setTimeout(() => { try { biblioteca.sincronizar(DATOS_DIR); } catch (_) {} limpiarCacheSinUso(); }, PRUEBA ? 500 : 30000);
   Menu.setApplicationMenu(null);
   await arrancarMotor(leerDiseno(inicial));
   crearVigiaApagado();

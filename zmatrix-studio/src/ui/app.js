@@ -3,6 +3,7 @@ import { ESQUEMA, ESQUEMA_DISENO, NUEVOS, PALETA, TIPOS, METRICAS, F, nombreCapa
 import { iniciarInicio, mostrarInicio, alAbrir } from './inicio.js';
 import { iniciarAjustes, mostrarAjustes } from './ajustes.js';
 import { iniciarAyuda, mostrarAyuda } from './ayuda.js';
+import { iniciarMedios, mostrarMedios, elegirDeBiblioteca, alProgreso as progresoMedio } from './medios.js';
 import { aplicarColor } from './tema.js';
 
 const $ = (id) => document.getElementById(id);
@@ -471,13 +472,14 @@ function campoMedio(obj, objetivo, f) {
   const tipoMedio = typeof f.tipoMedio === 'function' ? f.tipoMedio(E.diseno) : f.tipoMedio;
   const ruta = leer(obj, f.k) || '';
   const btn = el('button', { class: 'control', onclick: async () => {
-    const r = await window.zm.elegirMedio(tipoMedio);
+    const r = await elegirDeBiblioteca(tipoMedio);
     if (!r) return;
     editar(objetivo, f.k, r, { render: 'todo' });
     if (objetivo === 'diseno' && tipoMedio === 'video') { // un GIF tambien va como "video" (ffmpeg los lee igual)
-      cambiar((d) => { d.fondo.tipo = /\.gif$/i.test(r) ? 'gif' : 'video'; }, { historial: false });
+      // otro medio: el tramo del anterior ya no aplica (los de la biblioteca ya vienen recortados)
+      cambiar((d) => { d.fondo.tipo = /\.gif$/i.test(r) ? 'gif' : 'video'; delete d.fondo.inicio; delete d.fondo.fin; }, { historial: false });
     }
-  } }, 'Elegir…');
+  } }, 'Elegir de la biblioteca…');
   return [el('div', { class: 'campo ancho' }, el('span', {}, 'Archivo'), el('span', { class: 'mono', style: 'flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap', title: ruta }, ruta.split(/[\\/]/).pop() || 'ninguno')), el('div', { style: 'grid-column:1/-1' }, btn)];
 }
 // Colores segun el valor: [{ desde, color }]. Gana el umbral mas alto que el dato alcanza.
@@ -510,7 +512,7 @@ function campoUmbrales(e) {
 function campoMedioForma(e) {
   const ruta = e.video || e.imagen || '';
   const poner = async (tipo) => {
-    const r = await window.zm.elegirMedio(tipo);
+    const r = await elegirDeBiblioteca(tipo);
     if (!r) return;
     const video = tipo === 'video';
     cambiar((d) => { const x = d.elementos[E.sel]; delete x.imagen; delete x.video; x[video ? 'video' : 'imagen'] = r; if (x.relleno && (x.opacidad == null || x.opacidad > 0.5)) x.opacidad = 0.25; });
@@ -1633,7 +1635,7 @@ function mostrarVista(v) {
   // al salir de Ajustes sin guardar, el color de prueba vuelve al guardado
   if (E.vista === 'ajustes' && v !== 'ajustes') window.zm.leerAjustes().then((d) => aplicarColor(d && d.ajustes && d.ajustes.colorApp)).catch(() => {});
   E.vista = v;
-  for (const [id, n] of [['vistaInicio', 'inicio'], ['vistaEditor', 'editor'], ['vistaAjustes', 'ajustes'], ['vistaAyuda', 'ayuda']]) $(id).hidden = n !== v;
+  for (const [id, n] of [['vistaInicio', 'inicio'], ['vistaEditor', 'editor'], ['vistaMedios', 'medios'], ['vistaAjustes', 'ajustes'], ['vistaAyuda', 'ayuda']]) $(id).hidden = n !== v;
   for (const t of document.querySelectorAll('.pestanas [role=tab]')) t.setAttribute('aria-selected', String(t.dataset.vista === v));
   document.body.dataset.vista = v;
   window.zm.vista(v); // el cambio automatico se pausa mientras editas
@@ -1641,6 +1643,7 @@ function mostrarVista(v) {
   else if (v === 'inicio') mostrarInicio();
   else if (v === 'ajustes') mostrarAjustes();
   else if (v === 'ayuda') mostrarAyuda();
+  else if (v === 'medios') mostrarMedios();
 }
 
 function teclado(ev) {
@@ -1708,7 +1711,7 @@ async function iniciar() {
   const paleta = $('paleta');
   for (const [tipo, g, txt] of PALETA) {
     paleta.append(el('button', { title: 'Agregar ' + txt.toLowerCase(), onclick: async () => {
-      if (tipo === 'imagen') { const r = await zm.elegirMedio('imagen'); if (r) agregar('imagen', r); return; }
+      if (tipo === 'imagen') { const r = await elegirDeBiblioteca('imagen'); if (r) agregar('imagen', r); return; }
       agregar(tipo);
     } }, el('span', { class: 'g' }, g), txt));
   }
@@ -1736,6 +1739,20 @@ async function iniciar() {
   iniciarInicio(ctx);
   iniciarAjustes(ctx);
   iniciarAyuda(ctx);
+  iniciarMedios(ctx);
+  zm.on('biblioteca:progreso', progresoMedio);
+  // un medio se convirtio de nuevo: el diseno abierto (y su historial) pasa a la ruta nueva
+  zm.on('biblioteca:reemplazo', (rep) => {
+    const cambiar1 = (d) => {
+      if (!d || !d.fondo) return false;
+      let c = false;
+      if (d.fondo.ruta === rep.de) { d.fondo.ruta = rep.a; delete d.fondo.inicio; delete d.fondo.fin; if (d.fondo.tipo === 'gif') d.fondo.tipo = 'video'; c = true; }
+      for (const e of d.elementos || []) for (const k of ['ruta', 'imagen', 'video']) if (e[k] === rep.de) { e[k] = rep.a; c = true; }
+      return c;
+    };
+    for (const d of [...E.historial, ...E.futuro]) cambiar1(d);
+    if (cambiar1(E.diseno)) { enviar(); if (E.vista === 'editor') pintarInspector(); }
+  });
   for (const t of document.querySelectorAll('.pestanas [role=tab]')) t.onclick = () => mostrarVista(t.dataset.vista);
   mostrarVista('inicio');
   zm.on('bandeja:lcd', (activo) => { E.lcd = activo; pintarBotonLcd(); });

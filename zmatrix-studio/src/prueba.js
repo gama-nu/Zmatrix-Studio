@@ -801,6 +801,50 @@ async function correr(win, cfg) {
     ok((await js('window.zm.leerAjustes()')).auto.activo === false, 'el cambio automático se puede apagar');
   }
 
+  // 7c) Biblioteca de medios: importar un video (tramo + conservar original), verlo, elegir desde el editor, eliminarlo
+  {
+    const userData = cfg.userData;
+    const fuente = path.join(salida, 'medio-prueba.mp4');
+    fs.copyFileSync(path.join(__dirname, '..', '..', 'zmatrix-engine', 'media', 'demo.mp4'), fuente);
+    cfg.medioArchivo = fuente; // el dialogo de "Importar medio" devuelve este archivo
+    await js("document.getElementById('tabMedios').click()"); await dormir(1200);
+    ok(!(await js("document.getElementById('vistaMedios').hidden")), 'la pestaña Medios se abre');
+    const n0 = await js("document.querySelectorAll('#vistaMedios .tarjeta.medio').length");
+    await js("document.getElementById('btnImportarMedio').click()");
+    let abierto = false;
+    for (let i = 0; i < 30 && !abierto; i++) { await dormir(200); abierto = await js("!!document.querySelector('.modal-medio #impConservar')"); }
+    ok(abierto, 'Importar medio abre la ventana de conversión');
+    ok(await js("document.getElementById('impConservar').checked"), '«Conservar original» viene marcado');
+    await dormir(800);
+    await captura('20-importar-medio.png');
+    await js("(() => { const a = document.getElementById('impIni'), b = document.getElementById('impFin'); a.value = '0.5'; a.dispatchEvent(new Event('change')); b.value = '2.5'; b.dispatchEvent(new Event('change')); })()");
+    await js("document.querySelector('.modal-medio .modal-botones .principal').click()");
+    for (let i = 0; i < 120 && (await js("!!document.querySelector('.modal-medio #impConservar')")); i++) await dormir(250);
+    const lista = await js('window.zm.biblioteca.listar()');
+    const m = lista.medios.find((x) => x.nombre === 'medio-prueba' && x.convertido);
+    ok(!!m && /\.mkv$/.test(m.archivo) && fs.existsSync(path.join(userData, m.archivo)), 'el video se convierte a la biblioteca (' + (m && m.archivo) + ')');
+    ok(!!m && !!m.original && fs.existsSync(path.join(userData, m.original)), 'y se guarda su original (' + (m && m.original) + ')');
+    ok(!!m && m.tramo && m.tramo.inicio === 0.5 && m.tramo.fin === 2.5, 'con el tramo elegido');
+    await js("document.getElementById('tabMedios').click()"); await dormir(1500);
+    ok((await js("document.querySelectorAll('#vistaMedios .tarjeta.medio').length")) === n0 + 1, 'la tarjeta nueva aparece en Medios');
+    ok((await js("[...document.querySelectorAll('#vistaMedios .etiqueta')].some(e => e.textContent.includes('Optimizado'))")), 'marcado como optimizado 480×480');
+    await captura('21-medios.png');
+    // desde el editor se elige de la biblioteca (Agregar imagen abre el selector)
+    await js("document.getElementById('tabEditor').click()"); await dormir(800);
+    await js("[...document.querySelectorAll('#paleta button')].find(b => /imagen/i.test(b.title)).click()"); await dormir(800);
+    ok(await js("!!document.querySelector('.modal-medio #btnSelImportar')"), 'Agregar imagen abre el selector de la biblioteca');
+    await captura('22-selector-medios.png');
+    await js("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))"); await dormir(300);
+    ok(!(await js("!!document.querySelector('.modal-medio')")), 'Esc cierra el selector');
+    // eliminar
+    await js("document.getElementById('tabMedios').click()"); await dormir(1200);
+    await js(`[...document.querySelector('#vistaMedios .tarjeta.medio[data-id="${m && m.id}"]').querySelectorAll('button')].find(b => b.textContent.startsWith('Eliminar')).click()`); await dormir(400);
+    await js("document.getElementById('modalSi').click()"); await dormir(1200);
+    ok(!!m && !fs.existsSync(path.join(userData, m.archivo)) && !fs.existsSync(path.join(userData, m.original)), 'Eliminar borra el medio y su original');
+    ok((await js("document.querySelectorAll('#vistaMedios .tarjeta.medio').length")) === n0, 'la tarjeta desaparece');
+    await js("document.getElementById('tabInicio').click()"); await dormir(600);
+  }
+
   // 8) el LCD se puede liberar y retomar
   await js("document.getElementById('btnLcd').click()"); await dormir(900);
   ok((await js("document.getElementById('estadoTxt').textContent")).includes('liberado'), 'liberar el LCD');
