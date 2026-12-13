@@ -37,6 +37,7 @@ extraResources:
       # diseños personales y estado local
       - "!disenos/activo.txt"
       - "!disenos/papelera/**"
+      - "!media/demo.mp4"              # solo lo usan las pruebas del motor
       - "!disenos/CPU y GPU.json"
       - "!disenos/pista ice.json"
   # electron-builder nunca copia node_modules dentro de extraResources: las dependencias del motor van aparte
