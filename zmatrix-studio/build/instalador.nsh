@@ -3,6 +3,47 @@
 ; programadas "Zmatrix" (iniciar con Windows) y "Zmatrix USB". Los diseños del usuario
 ; (%APPDATA%\zmatrix-studio) no se borran.
 
+; Al instalar (y al actualizar): si falta el .NET Desktop Runtime 10 de Microsoft, se instala.
+; LibreHardwareMonitor (temperaturas) lo necesita: sin el no abre y el LCD sale sin temperaturas.
+; El instalador oficial de Microsoft va dentro del setup (build/redist, lo baja dev/dotnet/descargar.ps1).
+; Si no se puede instalar, Zmatrix se instala igual y solo se avisa.
+!if /FileExists "${BUILD_RESOURCES_DIR}\redist\windowsdesktop-runtime-win-x64.exe"
+!else
+  !error "Falta build\redist\windowsdesktop-runtime-win-x64.exe: corre dev\dotnet\descargar.ps1 (npm run instalador lo hace solo)"
+!endif
+
+!macro customInstall
+  Push $R0
+  Push $R1
+  Push $R2
+  StrCpy $R0 "falta"
+  FindFirst $R1 $R2 "$PROGRAMFILES64\dotnet\shared\Microsoft.WindowsDesktop.App\10.*"
+  ${if} $R2 != ""
+    StrCpy $R0 "ya"
+  ${endIf}
+  FindClose $R1
+  ${if} $R0 == "falta"
+    SetDetailsPrint both
+    DetailPrint "Instalando .NET Desktop Runtime 10 de Microsoft (para las temperaturas). Puede tardar un minuto..."
+    InitPluginsDir
+    File "/oname=$PLUGINSDIR\dotnet-desktop-10.exe" "${BUILD_RESOURCES_DIR}\redist\windowsdesktop-runtime-win-x64.exe"
+    ExecWait '"$PLUGINSDIR\dotnet-desktop-10.exe" /install /quiet /norestart' $R1
+    Delete "$PLUGINSDIR\dotnet-desktop-10.exe"
+    ; 0 = listo, 3010/1641 = listo pero pide reiniciar Windows
+    ${if} $R1 == 0
+    ${orIf} $R1 == 3010
+    ${orIf} $R1 == 1641
+      DetailPrint ".NET Desktop Runtime 10 instalado."
+    ${else}
+      DetailPrint "No se pudo instalar .NET Desktop Runtime 10 (codigo $R1)."
+      MessageBox MB_OK|MB_ICONEXCLAMATION "Zmatrix Studio quedo instalado, pero no se pudo instalar el .NET Desktop Runtime 10 de Microsoft (codigo $R1).$\r$\n$\r$\nSin ese programa no se ven las temperaturas. Puedes instalarlo a mano desde:$\r$\nhttps://dotnet.microsoft.com/download/dotnet/10.0" /SD IDOK
+    ${endIf}
+  ${endIf}
+  Pop $R2
+  Pop $R1
+  Pop $R0
+!macroend
+
 !macro customUnInstall
   ${ifNot} ${isUpdated}
     ; 1) restaurar la marca del LCD en el registro: lo hace la tarea "Zmatrix USB" (cuenta SYSTEM)

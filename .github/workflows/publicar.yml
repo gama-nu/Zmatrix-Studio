@@ -81,6 +81,11 @@ jobs:
         working-directory: zmatrix-studio
         run: npm test
 
+      # .NET Desktop Runtime 10 (LibreHardwareMonitor lo necesita): va dentro del setup y se instala si falta
+      - name: Instalador de .NET Desktop Runtime 10
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File dev/dotnet/descargar.ps1
+
       - name: Compilar y subir al release (borrador)
         working-directory: zmatrix-studio
         env:

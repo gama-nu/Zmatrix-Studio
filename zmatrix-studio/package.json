@@ -9,8 +9,9 @@
     "test": "node --test \"test/*.test.js\"",
     "motor": "npm --prefix ../zmatrix-engine ci --omit=dev",
     "carpeta": "electron-builder --win --dir",
-    "instalador": "electron-builder --win",
-    "publicar": "electron-builder --win --publish always"
+    "dotnet": "powershell -NoProfile -ExecutionPolicy Bypass -File ../dev/dotnet/descargar.ps1",
+    "instalador": "npm run dotnet && electron-builder --win",
+    "publicar": "npm run dotnet && electron-builder --win --publish always"
   },
   "devDependencies": {
     "electron": "^39.0.0",
