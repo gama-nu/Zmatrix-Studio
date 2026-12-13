@@ -27,6 +27,7 @@ export async function mostrarAjustes() {
   borrador.mapa = borrador.mapa || {};
   borrador.lhm = { iniciar: true, ocultarIcono: true, ...(borrador.lhm || {}) };
   borrador.usb = { ocultarIcono: true, ...(borrador.usb || {}) };
+  borrador.actualizaciones = { automaticas: true, ...(borrador.actualizaciones || {}) };
   completarBorrador(borrador);
   try { listaDisenos = await window.zm.listarDisenos(); } catch (_) { listaDisenos = []; }
   aplicarColor(datos.ajustes.colorApp);
@@ -204,6 +205,8 @@ function pintar() {
       seccionColor(),
       seccion('Acerca de', null,
         C.el('p', { class: 'mono' }, `Zmatrix Studio ${datos.versiones.app} · motor ${datos.versiones.motor}`),
+        interruptor('ajActAuto', 'Actualizaciones automáticas', 'Busca y descarga versiones nuevas solo; tú decides cuándo instalarlas. Apagado: solo con el botón «Buscar actualizaciones»',
+          borrador.actualizaciones.automaticas !== false, (v) => { borrador.actualizaciones.automaticas = v; }),
         C.el('div', { class: 'fila-botones' },
           C.el('span', { class: 'nota', id: 'ajActualizacion' }, ''),
           C.el('button', { class: 'control', id: 'btnActualizacion', onclick: botonActualizacion }, 'Buscar actualizaciones')),
@@ -228,7 +231,7 @@ function pintarActualizacion(e) {
   faseActualizacion = e.fase;
   const textos = {
     desarrollo: ['Copia de desarrollo: las actualizaciones automáticas solo funcionan en la versión instalada.', null],
-    inactivo: ['Zmatrix busca versiones nuevas solo, cada pocas horas.', 'Buscar actualizaciones'],
+    inactivo: [e.automaticas === false ? 'Las actualizaciones automáticas están apagadas.' : 'Zmatrix busca versiones nuevas solo, cada pocas horas.', 'Buscar actualizaciones'],
     buscando: ['Buscando…', null],
     'al-dia': [`Estás al día (versión ${e.actual}).`, 'Buscar actualizaciones'],
     descargando: [`Descargando la versión ${e.version || ''}… ${e.progreso || 0} %`, null],

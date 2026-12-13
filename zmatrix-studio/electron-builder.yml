@@ -79,5 +79,5 @@ nsis:
 publish:
   provider: github
   owner: GamaNu
-  repo: zmatrix
+  repo: Zmatrix-Studio              # en GitHub los nombres no llevan espacios: «Zmatrix Studio» queda Zmatrix-Studio
   releaseType: draft                 # el release queda en borrador: nadie lo recibe hasta que se publica a mano

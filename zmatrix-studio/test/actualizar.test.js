@@ -64,3 +64,12 @@ test('el motor se carga de la carpeta del repo en desarrollo y de resources inst
   process.resourcesPath = path.join('C:', 'Zmatrix', 'resources');
   try { assert.equal(motorDir({ isPackaged: true }), path.join(process.resourcesPath, 'zmatrix-engine')); } finally { process.resourcesPath = antes; }
 });
+
+test('con las automaticas apagadas no busca solo, pero el boton si', async () => {
+  const u = falso(); u.hay = true;
+  let auto = false;
+  const a = crearActualizador({ app: app(), updater: u, automaticas: () => auto });
+  assert.equal((await a.buscar(false)).fase, 'inactivo');
+  assert.equal(a.estado().automaticas, false);
+  assert.equal((await a.buscar(true)).fase, 'lista');
+});

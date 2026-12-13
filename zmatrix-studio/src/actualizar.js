@@ -13,7 +13,9 @@ const CADA_MS = 6 * 60 * 60 * 1000;    // luego cada 6 horas
  * estado: { fase, version, progreso, error, actual }
  *  fase: 'inactivo' | 'buscando' | 'al-dia' | 'descargando' | 'lista' | 'error' | 'desarrollo'
  */
-function crearActualizador({ app, registrar = () => {}, alCambiar = () => {}, antesDeInstalar = async () => {}, updater = null, habilitado = null } = {}) {
+// automaticas(): false si el usuario apago las actualizaciones automaticas en Ajustes. Entonces no se busca
+// ni se descarga nada solo; el boton «Buscar actualizaciones» sigue funcionando.
+function crearActualizador({ app, registrar = () => {}, alCambiar = () => {}, antesDeInstalar = async () => {}, updater = null, habilitado = null, automaticas = () => true } = {}) {
   const estado = { fase: 'inactivo', version: null, progreso: 0, error: null, actual: app.getVersion() };
   const activo = habilitado != null ? habilitado : app.isPackaged;
   if (!activo) estado.fase = 'desarrollo';
@@ -21,7 +23,8 @@ function crearActualizador({ app, registrar = () => {}, alCambiar = () => {}, an
   let timer = null;
   let manual = false;
 
-  const cambiar = (c) => { Object.assign(estado, c); try { alCambiar({ ...estado }); } catch (_) {} };
+  const ver = () => ({ ...estado, automaticas: !!automaticas() });
+  const cambiar = (c) => { Object.assign(estado, c); try { alCambiar(ver()); } catch (_) {} };
 
   function cargar() {
     if (au || !activo) return au;
@@ -50,10 +53,11 @@ function crearActualizador({ app, registrar = () => {}, alCambiar = () => {}, an
   }
 
   async function buscar(porUsuario = false) {
-    if (!activo) return { ...estado };
+    if (!activo) return ver();
+    if (!porUsuario && !automaticas()) return ver();
     manual = manual || porUsuario;
     try { await cargar().checkForUpdates(); } catch (e) { if (estado.fase !== 'lista') cambiar({ fase: 'error', error: e.message.split('\n')[0] }); }
-    return { ...estado };
+    return ver();
   }
 
   function iniciar() {
@@ -74,7 +78,7 @@ function crearActualizador({ app, registrar = () => {}, alCambiar = () => {}, an
 
   function detener() { if (timer) clearInterval(timer); timer = null; }
 
-  return { estado: () => ({ ...estado }), buscar, iniciar, instalar, detener, fueManual: () => manual };
+  return { estado: ver, buscar, iniciar, instalar, detener, fueManual: () => manual };
 }
 
 module.exports = { crearActualizador, PRIMERA_MS, CADA_MS };

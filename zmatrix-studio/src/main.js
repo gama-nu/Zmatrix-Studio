@@ -535,6 +535,7 @@ function registrarApi() {
     if (motor && win && !win.isDestroyed()) motor.previa(true, config.ajustes.previaFps || 15);
     const usbAntes = antesUsb, usbAhora = (config.ajustes.usb || {}).ocultarIcono !== false;
     if (usbAntes !== usbAhora) iconoUSB(usbAhora ? 'ocultarIconoUSB' : 'restaurarIconoUSB');
+    if (actualizador) enviarVentana('actualizacion:estado', actualizador.estado()); // el texto de Ajustes cambia si se apagaron
     const reiniciar = JSON.stringify([config.ajustes.fps, config.ajustes.mapa, config.ajustes.lhm]) !== antes;
     if (reiniciar) await reiniciarMotor();
     else if (JSON.stringify(nuevos.clima || null) !== JSON.stringify(climaAntes) && disenoEnMotor) motor.diseno(disenoEnMotor); // la ciudad nueva llega al motor
@@ -756,6 +757,7 @@ function iniciarActualizador() {
   actualizador = require('./actualizar').crearActualizador({
     app,
     registrar: registro.registrar,
+    automaticas: () => (config.ajustes.actualizaciones || {}).automaticas !== false,
     alCambiar: (e) => {
       enviarVentana('actualizacion:estado', e);
       pintarBandeja();
