@@ -10,5 +10,7 @@ Zmatrix Studio incluye o usa estos programas de terceros. Gracias a sus autores.
 - PawnIO 2.1.0 (namazso, https://pawnio.eu): no va dentro de Zmatrix; el instalador lo baja de su release
   oficial y lo instala si falta.
 - Video de fondo 13820343 (BlueLines, CPU-GPU-Music): Pexels, licencia de Pexels.
+- Videos loop-universo y loop-suave: generados por el autor de Zmatrix con Google Flow.
+- Demas videos de muestra (dream, fractals, lines, nebulosas, psico): el autor de Zmatrix confirma que puede distribuirlos con la app.
 
 Zmatrix Studio no esta afiliado a Cooler Master.
