@@ -1,0 +1,14 @@
+Zmatrix Studio incluye o usa estos programas de terceros. Gracias a sus autores.
+
+- FFmpeg (compilacion propia, LGPL 2.1, sin partes GPL): zmatrix-engine\ffmpeg\ (licencia y fuente ahi mismo).
+- LibreHardwareMonitor 0.9.6 (MPL-2.0): zmatrix-engine\herramientas\LibreHardwareMonitor\, sin cambios.
+  Fuente: https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/tree/v0.9.6
+  Licencia: zmatrix-engine\herramientas\licencias\LibreHardwareMonitor-MPL-2.0.txt
+- PresentMon 2.6.1 (MIT, Copyright (C) Intel Corporation): zmatrix-engine\herramientas\PresentMon-2.6.1-x64.exe
+  Licencia: zmatrix-engine\herramientas\licencias\PresentMon-LICENSE.txt
+- .NET Desktop Runtime 10 (Microsoft, MIT): el instalador lo instala si falta.
+- PawnIO 2.1.0 (namazso, https://pawnio.eu): no va dentro de Zmatrix; el instalador lo baja de su release
+  oficial y lo instala si falta.
+- Video de fondo 13820343 (BlueLines, CPU-GPU-Music): Pexels, licencia de Pexels.
+
+Zmatrix Studio no esta afiliado a Cooler Master.

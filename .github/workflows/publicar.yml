@@ -69,9 +69,9 @@ jobs:
         run: |
           F=zmatrix-engine/ffmpeg/ffmpeg.exe
           $F -hide_banner -L | grep -q "Lesser General Public" || { echo "FFmpeg no es LGPL"; exit 1; }
-          $F -hide_banner -i zmatrix-engine/media/loop-suave.mp4 -t 1 -an -vf scale=480:480,format=yuvj420p -c:v mjpeg -q:v 3 -f matroska -y prueba.mkv
+          $F -hide_banner -i zmatrix-engine/media/dream.mp4 -t 1 -an -vf scale=480:480,format=yuvj420p -c:v mjpeg -q:v 3 -f matroska -y prueba.mkv
           # h264_mf depende de Media Foundation del equipo: aquí solo se informa
-          $F -hide_banner -i zmatrix-engine/media/loop-suave.mp4 -t 1 -an -vf scale=480:480,format=nv12 -c:v h264_mf -b:v 6M -f matroska -y prueba2.mkv || echo "Aviso: h264_mf no funcionó en este equipo (la app usará MJPEG)"
+          $F -hide_banner -i zmatrix-engine/media/dream.mp4 -t 1 -an -vf scale=480:480,format=nv12 -c:v h264_mf -b:v 6M -f matroska -y prueba2.mkv || echo "Aviso: h264_mf no funcionó en este equipo (la app usará MJPEG)"
 
       - name: App (dependencias)
         working-directory: zmatrix-studio
@@ -85,6 +85,11 @@ jobs:
       - name: Instalador de .NET Desktop Runtime 10
         shell: pwsh
         run: powershell -NoProfile -ExecutionPolicy Bypass -File dev/dotnet/descargar.ps1
+
+      # LibreHardwareMonitor 0.9.6 y PresentMon 2.6.1: van dentro del setup (releases oficiales, huella SHA-256 fija)
+      - name: LibreHardwareMonitor y PresentMon
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File dev/herramientas/descargar.ps1
 
       - name: Compilar y subir al release (borrador)
         working-directory: zmatrix-studio

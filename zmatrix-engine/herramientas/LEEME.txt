@@ -1,14 +1,20 @@
-Herramientas externas que el motor usa si estan aqui (no se incluyen: descargalas tu).
+Herramientas externas que usa el motor de Zmatrix (van dentro del instalador):
 
-1) LibreHardwareMonitor (temperaturas, ventiladores, watts, VRAM)
-   https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases
-   Descomprime el .zip en:  herramientas\LibreHardwareMonitor\
-   (debe quedar herramientas\LibreHardwareMonitor\LibreHardwareMonitor.exe)
-   El motor lo abre solo, oculto y con su servidor web activo, y lo cierra al terminar.
+1) LibreHardwareMonitor 0.9.6, version .NET 10 (temperaturas, ventiladores, watts, VRAM)
+   https://github.com/LibreHardwareMonitor/LibreHardwareMonitor  -  licencia MPL-2.0
+   Carpeta: herramientas\LibreHardwareMonitor\  (sin cambios: es el .zip oficial)
+   Codigo fuente: https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/tree/v0.9.6
+   Necesita el .NET Desktop Runtime 10 de Microsoft y el driver PawnIO (el instalador de Zmatrix instala
+   los dos si faltan). El motor lo abre solo, oculto y con su servidor web activo, y lo cierra al terminar.
 
-2) PresentMon, version de CONSOLA (FPS de juegos en cualquier modo)
-   https://github.com/GameTechDev/PresentMon/releases
-   Archivo: PresentMon-<version>-x64.exe  (NO el instalador .msi). Copialo tal cual a esta carpeta.
+2) PresentMon 2.6.1, version de CONSOLA (FPS de juegos)
+   https://github.com/GameTechDev/PresentMon  -  licencia MIT, Copyright (C) Intel Corporation
+   Archivo: herramientas\PresentMon-2.6.1-x64.exe
 
-Ambos necesitan que zmatrix se ejecute como administrador.
-Licencias: LibreHardwareMonitor (MPL-2.0) y PresentMon (MIT).
+3) PawnIO 2.1.0 (driver firmado por namazso, https://pawnio.eu) - NO va dentro de Zmatrix: el instalador lo baja
+   de su release oficial (github.com/namazso/PawnIO.Setup) y lo instala si falta (instalar-pawnio.ps1).
+   Es del sistema: desinstalar Zmatrix no lo quita.
+
+Textos de las licencias: herramientas\licencias\
+Para desarrollo: dev\herramientas\descargar.ps1 baja 1) y 2) con su huella SHA-256 (npm run instalador lo corre solo).
+Todos necesitan que Zmatrix se ejecute como administrador.

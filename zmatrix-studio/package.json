@@ -10,7 +10,8 @@
     "motor": "npm --prefix ../zmatrix-engine ci --omit=dev",
     "carpeta": "electron-builder --win --dir",
     "dotnet": "powershell -NoProfile -ExecutionPolicy Bypass -File ../dev/dotnet/descargar.ps1",
-    "instalador": "npm run dotnet && electron-builder --win",
+    "instalador": "npm run dotnet && npm run herramientas && electron-builder --win",
+    "herramientas": "powershell -NoProfile -ExecutionPolicy Bypass -File ../dev/herramientas/descargar.ps1",
     "publicar": "npm run dotnet && electron-builder --win --publish always"
   },
   "devDependencies": {

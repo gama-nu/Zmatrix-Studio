@@ -39,6 +39,17 @@
       MessageBox MB_OK|MB_ICONEXCLAMATION "Zmatrix Studio quedo instalado, pero no se pudo instalar el .NET Desktop Runtime 10 de Microsoft (codigo $R1).$\r$\n$\r$\nSin ese programa no se ven las temperaturas. Puedes instalarlo a mano desde:$\r$\nhttps://dotnet.microsoft.com/download/dotnet/10.0" /SD IDOK
     ${endIf}
   ${endIf}
+  ; PawnIO (driver que LibreHardwareMonitor usa para leer temperaturas): si falta, se baja de su release
+  ; oficial, se revisa huella y firma, y se instala en silencio. Si no se puede (sin internet), Zmatrix queda
+  ; instalado igual y se avisa.
+  SetDetailsPrint both
+  DetailPrint "Revisando el driver PawnIO (temperaturas)..."
+  ; sysnative: PowerShell de 64 bits aunque el instalador sea de 32
+  nsExec::ExecToLog '"$WINDIR\sysnative\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\resources\zmatrix-engine\herramientas\instalar-pawnio.ps1"'
+  Pop $R1
+  ${if} $R1 != 0
+    MessageBox MB_OK|MB_ICONEXCLAMATION "Zmatrix Studio quedo instalado, pero no se pudo instalar el driver PawnIO (codigo $R1).$\r$\n$\r$\nSin el no se ven algunas temperaturas ni ventiladores. Puedes instalarlo a mano desde:$\r$\nhttps://pawnio.eu" /SD IDOK
+  ${endIf}
   Pop $R2
   Pop $R1
   Pop $R0
@@ -64,5 +75,13 @@
     ; 2) quitar el inicio con Windows
     nsExec::Exec '"$SYSDIR\schtasks.exe" /Delete /TN "Zmatrix" /F'
     Pop $0
+    ; 3) los archivos de estado del icono USB en %ProgramData%\Zmatrix (la carpeta solo si queda vacia).
+    ;    .NET 10 y PawnIO se quedan: son del sistema y otros programas pueden usarlos.
+    ReadEnvStr $2 PROGRAMDATA
+    Delete "$2\Zmatrix\iconousb-modo.txt"
+    Delete "$2\Zmatrix\iconousb-originales.txt"
+    Delete "$2\Zmatrix\iconousb.log"
+    RMDir "$2\Zmatrix\herramientas"
+    RMDir "$2\Zmatrix"
   ${endIf}
 !macroend
