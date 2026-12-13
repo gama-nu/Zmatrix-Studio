@@ -21,6 +21,7 @@ try { optimizarMod = require('zmatrix-engine/optimizar'); } catch (_) {} // moto
 const MOTOR_DIR = path.dirname(require.resolve('zmatrix-engine/package.json'));
 const DISENOS_DIR = path.join(MOTOR_DIR, 'disenos');
 const galeria = require('./galeria');
+const procesos = require('./procesos');
 // Orden y grupos de la galeria de Inicio. Empieza con punto: ningun diseno puede llamarse asi
 const GALERIA = path.join(DISENOS_DIR, '.galeria.json');
 const PRUEBA = process.env.ZM_PRUEBA ? JSON.parse(process.env.ZM_PRUEBA) : null; // solo pruebas automaticas
@@ -39,7 +40,7 @@ let ultimasStats = null;
 const config = {
   ultimoDiseno: 'panel-cristal', lcd: true,
   // ajustes globales (pantalla Ajustes): se aplican a todo diseno que llega al motor
-  ajustes: { fps: { modo: 'ventanas', solo: [], excluir: [] }, mapa: {}, lhm: { iniciar: true, ocultarIcono: true }, usb: { ocultarIcono: true }, previaFps: 15,
+  ajustes: { fps: { modo: 'ventanas', solo: [], excluir: [], permitir: [] }, mapa: {}, lhm: { iniciar: true, ocultarIcono: true }, usb: { ocultarIcono: true }, previaFps: 15,
     // transicion al cambiar de diseno (reglas, bandeja, galeria); el carrusel tiene la suya
     transicion: { tipo: 'disolver', ms: 700 },
     alertas: { activo: false, diseno: 'alerta-temperatura', margen: 3, reglas: [{ metrica: 'cpuTemp', mayorQue: 90, activo: true }, { metrica: 'gpuTemp', mayorQue: 85, activo: true }] },
@@ -81,7 +82,7 @@ function conAjustes(d) {
   const sens = { ...(d.sensores || {}) };
   const mapa = Object.fromEntries(Object.entries(a.mapa || {}).filter(([, v]) => v));
   if (Object.keys(mapa).length) sens.mapa = { ...(sens.mapa || {}), ...mapa };
-  sens.fps = { ...(sens.fps || {}), modo: a.fps.modo, solo: a.fps.solo || [], excluir: [...new Set([...((sens.fps || {}).excluir || []), ...(a.fps.excluir || [])])] };
+  sens.fps = { ...(sens.fps || {}), modo: a.fps.modo, solo: a.fps.solo || [], permitir: a.fps.permitir || [], excluir: [...new Set([...((sens.fps || {}).excluir || []), ...(a.fps.excluir || [])])] };
   sens.lhm = { ...(sens.lhm || {}), iniciar: a.lhm.iniciar !== false, ocultarIcono: a.lhm.ocultarIcono !== false, ...(a.lhm.modo ? { modo: a.lhm.modo } : {}) };
   if (a.clima && a.clima.lat != null) sens.clima = { lat: a.clima.lat, lon: a.clima.lon, nombre: a.clima.nombre };
   return { ...d, sensores: sens };
@@ -239,6 +240,7 @@ function revisarPantalla() {
 function versionMotor() { try { return require('zmatrix-engine/package.json').version; } catch (_) { return '?'; } }
 
 let transicionPendiente = null;
+let pruebaTransicion = 0;
 function cambiarDiseno(nombre, transicion) {
   registro.registrar('INFO', 'app', 'diseno en el LCD: ' + nombre);
   transicionPendiente = { tr: transicion || config.ajustes.transicion, hasta: Date.now() + 4000 };
@@ -465,10 +467,24 @@ function registrarApi() {
     } catch (_) {}
     return 'data:image/jpeg;base64,' + b64;
   });
+  // Programas abiertos (y los que dibujan en 3D ahora) para elegir excepciones o juegos
+  ipcMain.handle('procesos:listar', async () => {
+    let dibujando = [];
+    try { dibujando = ((motor && await motor.sensores()) || {}).fpsProcesos || []; } catch (_) {}
+    const lista = procesos.juntar(PRUEBA && PRUEBA.procesos ? PRUEBA.procesos : await procesos.listar(esWindows), dibujando);
+    // icono del .exe (como en el Administrador de tareas); sin ruta se queda sin icono
+    await Promise.all(lista.slice(0, 120).map(async (p) => {
+      if (!p.ruta) return;
+      try { p.icono = (await app.getFileIcon(p.ruta, { size: 'small' })).toDataURL(); } catch (_) {}
+    }));
+    return lista;
+  });
   ipcMain.handle('ajustes:leer', async () => {
     let vMotor = '?';
     try { vMotor = require('zmatrix-engine/package.json').version; } catch (_) {}
-    return { ajustes: config.ajustes, auto: config.auto, inicioWindows, esWindows, versiones: { app: app.getVersion(), motor: vMotor }, estadoAuto };
+    let fpsPredeterminadas = [];
+    try { fpsPredeterminadas = require(path.join(MOTOR_DIR, 'fps.js')).EXCLUIDOS; } catch (_) {}
+    return { ajustes: config.ajustes, auto: config.auto, inicioWindows, esWindows, versiones: { app: app.getVersion(), motor: vMotor }, estadoAuto, fpsPredeterminadas };
   });
   ipcMain.handle('ajustes:guardar', async (_e, nuevos) => {
     const antes = JSON.stringify([config.ajustes.fps, config.ajustes.mapa, config.ajustes.lhm]);
@@ -515,12 +531,34 @@ function registrarApi() {
     pintarBandeja();
     return estadoCarrusel();
   });
-  // probar una transicion en el LCD: vuelve a poner el diseno actual con el efecto
-  ipcMain.handle('transicion:probar', (_e, tr) => {
+  // Probar una transicion en el LCD. Entre un diseno y el mismo casi no se nota (disolver, zoom,
+  // barrido... mezclan dos imagenes iguales), asi que pasa a OTRO diseno (el siguiente del carrusel
+  // o cualquiera) y regresa al actual con el mismo efecto.
+  ipcMain.handle('transicion:probar', (_e, tr, candidatos) => {
     if (!motor || !disenoEnMotor) return false;
+    const actual = disenoEnMotor;
+    const id = ++pruebaTransicion;
+    const existe = (n) => nombreValido(n) && fs.existsSync(rutaDiseno(n));
+    let lista = Array.isArray(candidatos) ? candidatos.filter((n) => typeof n === 'string') : [];
+    // primero el que sigue al actual en el carrusel
+    const i = lista.indexOf(config.ultimoDiseno);
+    if (i >= 0) lista = [...lista.slice(i + 1), ...lista.slice(0, i)];
+    let otro = null, d = null;
+    for (const n of [...lista, ...listarDisenos()]) {
+      if (n === config.ultimoDiseno || !existe(n)) continue;
+      try { d = leerDiseno(n); otro = n; break; } catch (_) {}
+    }
     transicionPendiente = { tr, hasta: Date.now() + 4000 };
-    motor.diseno(disenoEnMotor);
-    return true;
+    if (!otro) { motor.diseno(actual); return { otro: null }; }
+    motor.diseno(d);
+    const ms = Math.max(150, Math.min(4000, Number((tr || {}).ms) || 700));
+    setTimeout(() => {
+      // si mientras tanto otra cosa cambio el diseno (editor, regla, carrusel), no se toca
+      if (id !== pruebaTransicion || cerrando || !motor || disenoEnMotor !== d) return;
+      transicionPendiente = { tr, hasta: Date.now() + 4000 };
+      motor.diseno(actual);
+    }, ms + 1800);
+    return { otro };
   });
   /* --- clima: buscar la ciudad (Open-Meteo, gratis y sin registro) --- */
   ipcMain.handle('clima:buscar', async (_e, texto) => {

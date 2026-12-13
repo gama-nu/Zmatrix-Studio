@@ -320,10 +320,14 @@ test('fps: PresentMon mide el juego en primer plano e ignora navegadores y el es
     frente(777); // el usuario cambia a Chrome (60 FPS): no es un juego
     await espera(400);
     d = await pm.leer();
-    assert.strictEqual(d.fps, null, 'chrome esta excluido');
+    assert.strictEqual(d.fps, 0, 'chrome esta excluido (0 = no hay juego, el driver no lo reemplaza)');
+    assert.strictEqual(d.fpsApp, null);
+    const chrome = d.fpsProcesos.find((x) => x.pid === 777);
+    assert.ok(chrome && chrome.frente && !chrome.cuenta && chrome.fps > 50, 'la lista de procesos dice que chrome dibuja pero no cuenta: ' + JSON.stringify(d.fpsProcesos));
+    assert.ok(d.fpsProcesos.find((x) => x.pid === 4242 && x.cuenta), 'el juego si cuenta');
     frente(1); // escritorio u otra app que no dibuja
     await espera(400);
-    assert.strictEqual((await pm.leer()).fps, null);
+    assert.strictEqual((await pm.leer()).fps, 0);
     frente(4242);
     await espera(400);
     assert.ok((await pm.leer()).fps > 125, 'vuelve al juego');
@@ -333,6 +337,35 @@ test('fps: PresentMon mide el juego en primer plano e ignora navegadores y el es
   }
   await espera(200);
   await assert.rejects(pm.leer(), /PresentMon/, 'cerrado: deja de dar datos');
+});
+
+test('fps: excepciones del usuario (con o sin .exe, con ruta) y predeterminadas que se quitan', () => {
+  const { FpsPresentMon, normalizarExe, EXCLUIDOS } = require('../fps');
+  assert.strictEqual(normalizarExe('C:\\Program Files\\Image-Line\\FL64.EXE'), 'fl64.exe');
+  assert.strictEqual(normalizarExe(' "MsEdge" '), 'msedge.exe');
+  for (const x of ['msedge.exe', 'epicgameslauncher.exe', 'fl64.exe', 'chrome.exe']) assert.ok(EXCLUIDOS.includes(x), x + ' viene excluido');
+  const pm = new FpsPresentMon({ excluir: ['MiLauncher', 'D:\\x\\Otro.EXE'], permitir: ['Chrome.exe'] });
+  assert.ok(!pm.cuenta('MiLauncher.exe') && !pm.cuenta('otro.exe'), 'excepciones del usuario normalizadas');
+  assert.ok(pm.cuenta('chrome.exe'), 'el usuario quito chrome de las predeterminadas');
+  assert.ok(!pm.cuenta('MSEDGE.EXE') && pm.cuenta('eldenring.exe'));
+  const lista = new FpsPresentMon({ modo: 'lista', solo: ['EldenRing'] });
+  assert.ok(lista.cuenta('eldenring.exe') && !lista.cuenta('cs2.exe'));
+});
+
+test('fps: con PresentMon funcionando, el FPS del driver no se cuela (navegador excluido)', async () => {
+  const { FpsPresentMon } = require('../fps');
+  const pm = new FpsPresentMon({});
+  pm.vivo = true; pm.frente = 777; pm.filas = 10;
+  pm.porPid.set(777, { app: 'msedge.exe', cuadros: Array(60).fill(1000 / 60), ultimo: Date.now() });
+  const driver = { leer: async () => ({ fps: 60, gpuTemp: 50 }) }; // AMD cuenta el video del navegador
+  const { Combinado } = require('../sensores');
+  const d = await new Combinado([pm, driver]).leer();
+  assert.strictEqual(d.fps, 0, 'manda PresentMon');
+  assert.strictEqual(d.gpuTemp, 50);
+  const p = await pm.leer();
+  assert.strictEqual(p.fps, 0);
+  pm.filas = 0; // aun no llega ningun cuadro: se deja al driver
+  assert.strictEqual((await pm.leer()).fps, null);
 });
 
 test('fps: si PresentMon falla (sin permisos), se usa el FPS del driver como respaldo', async () => {
@@ -704,7 +737,7 @@ test('FPS: modo pantalla completa y modo lista', async () => {
   let pm = crear({ modo: 'pantalla' });
   try {
     pm.iniciar(); await espera(1600);
-    assert.strictEqual((await pm.leer()).fps, null, 'el juego en ventana no cuenta');
+    assert.strictEqual((await pm.leer()).fps, 0, 'el juego en ventana no cuenta');
     frente('4242,1'); await espera(400);
     assert.ok((await pm.leer()).fps > 125, 'a pantalla completa si');
   } finally { pm.cerrar(); }
@@ -713,7 +746,7 @@ test('FPS: modo pantalla completa y modo lista', async () => {
   pm = crear({ modo: 'lista', solo: ['otro.exe'] });
   try {
     pm.iniciar(); await espera(1600);
-    assert.strictEqual((await pm.leer()).fps, null, 'Juego.exe no esta en la lista');
+    assert.strictEqual((await pm.leer()).fps, 0, 'Juego.exe no esta en la lista');
   } finally { pm.cerrar(); }
   pm = crear({ modo: 'lista', solo: ['JUEGO.EXE'] });
   try {

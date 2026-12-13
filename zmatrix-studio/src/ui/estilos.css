@@ -11,7 +11,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; background: var(--fondo); color: var(--texto); font: 13px var(--ui); overflow: hidden; }
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 h2 { margin: 0; font: 600 13px Saira, var(--ui); letter-spacing: 1.5px; }
 .oculto { position: absolute; left: -9999px; }
 .relleno { flex: 1; }
@@ -417,3 +417,32 @@ kbd { display: inline-block; min-width: 22px; padding: 2px 7px; border-radius: 6
 .fila-transicion .seg { padding: 5px 12px; border: 0; background: var(--sup); color: var(--suave); font: inherit; font-size: 12px; cursor: pointer; }
 .fila-transicion .seg.sel { background: var(--acento-fondo); color: var(--acento); }
 #autoCuerpo.apagado .fila-transicion .fila-normal { opacity: 1; } /* la transicion aplica tambien a la galeria y la bandeja */
+
+/* Ajustes > FPS: excepciones y "Mis juegos" como chips + selector de programas abiertos */
+.chips-exe { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-exe { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 10px; border-radius: 999px; background: var(--sup); border: 1px solid var(--borde2); color: var(--texto); font-size: 12px; }
+.chip-exe.pred { background: var(--sup2); color: var(--suave); }
+.chip-exe .tenue { font-size: 11px; }
+.chip-quitar { width: 20px; height: 20px; border: 0; border-radius: 50%; background: transparent; color: var(--tenue); cursor: pointer; font-size: 11px; line-height: 1; }
+.chip-quitar:hover, .chip-quitar:focus-visible { background: var(--borde2); color: var(--texto); }
+.lista-exe { display: flex; flex-direction: column; gap: 8px; }
+.lista-exe .fila-botones { justify-content: flex-start; }
+.lista-exe .fila-botones .control { flex: 0 0 auto; }
+details.predeterminadas { margin-top: 4px; }
+details.predeterminadas summary { cursor: pointer; color: var(--suave); font-size: 12px; padding: 4px 0; }
+details.predeterminadas .chips-exe { margin-top: 6px; max-height: 180px; overflow: auto; }
+.modal-procesos { width: min(620px, 92vw); max-height: 86vh; }
+.modal-procesos .control { cursor: text; }
+.modal-procesos .modal-botones .control { cursor: pointer; width: auto; }
+.lista-procesos { flex: 1; min-height: 200px; max-height: 52vh; overflow: auto; display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--borde); border-radius: 8px; padding: 4px; background: var(--sup2); }
+.fila-proceso { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; border: 0; border-radius: 6px; background: transparent; color: var(--texto); text-align: left; cursor: pointer; }
+.fila-proceso:hover, .fila-proceso:focus-visible { background: var(--sup); }
+.fila-proceso:disabled { cursor: default; opacity: .6; }
+.icono-proceso { width: 20px; height: 20px; flex: 0 0 20px; object-fit: contain; }
+.icono-proceso.vacio { display: grid; place-items: center; color: var(--tenue); font-size: 12px; }
+.proc-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.proc-txt .tenue { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.proc-3d { padding: 2px 8px; border-radius: 999px; font-size: 11px; background: color-mix(in srgb, var(--ambar) 18%, transparent); color: var(--ambar); white-space: nowrap; }
+.proc-3d.frente { background: color-mix(in srgb, var(--acento) 18%, transparent); color: var(--acento); }
+.proc-ya { font-size: 11px; color: var(--acento); white-space: nowrap; }
+.fila-proceso.elegido .proc-ya { color: var(--tenue); }

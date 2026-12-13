@@ -293,7 +293,7 @@ async function crearSensores(cfg = {}, forzarSim = false, baseDir = process.cwd(
     const { FpsPresentMon, buscarPresentMon } = require('./fps');
     const exe = fcfg.presentmon ? path.resolve(baseDir, fcfg.presentmon) : buscarPresentMon(baseDir);
     if (exe && fs.existsSync(exe)) {
-      pm = new FpsPresentMon({ exe, excluir: fcfg.excluir, modo: fcfg.modo, solo: fcfg.solo });
+      pm = new FpsPresentMon({ exe, excluir: fcfg.excluir, permitir: fcfg.permitir, modo: fcfg.modo, solo: fcfg.solo });
       pm.iniciar();
       base.lista.unshift(pm); // primero: sus FPS tienen prioridad sobre los del driver
     } else if (fcfg.origen === 'presentmon') {
@@ -304,4 +304,4 @@ async function crearSensores(cfg = {}, forzarSim = false, baseDir = process.cwd(
   return { nombre: base.nombre, prov: new Combinado(base.lista), pm };
 }
 
-module.exports = { crearSensores, listarLHM, aplanar, buscarPorNombre, numero };
+module.exports = { crearSensores, listarLHM, aplanar, buscarPorNombre, numero, Combinado };

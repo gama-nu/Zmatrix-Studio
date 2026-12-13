@@ -23,7 +23,7 @@ export function iniciarAjustes(ctx) { C = ctx; }
 export async function mostrarAjustes() {
   datos = await window.zm.leerAjustes();
   borrador = JSON.parse(JSON.stringify(datos.ajustes));
-  borrador.fps = { modo: 'ventanas', solo: [], excluir: [], ...(borrador.fps || {}) };
+  borrador.fps = { modo: 'ventanas', solo: [], excluir: [], permitir: [], ...(borrador.fps || {}) };
   borrador.mapa = borrador.mapa || {};
   borrador.lhm = { iniciar: true, ocultarIcono: true, ...(borrador.lhm || {}) };
   borrador.usb = { ocultarIcono: true, ...(borrador.usb || {}) };
@@ -53,18 +53,111 @@ function interruptor(id, titulo, desc, valor, alCambiar) {
   chk.onchange = () => alCambiar(chk.checked);
   return C.el('label', { class: 'interruptor fila', for: id }, C.el('span', {}, C.el('strong', {}, titulo), desc ? C.el('span', { class: 'tenue' }, desc) : null), chk);
 }
-const lineas = (txt) => txt.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean);
+
+/* --- Listas de programas (.exe) para excepciones y "Mis juegos" --- */
+const NOMBRES_EXE = {
+  'msedge.exe': 'Microsoft Edge', 'chrome.exe': 'Google Chrome', 'firefox.exe': 'Firefox', 'opera_gx.exe': 'Opera GX', 'brave.exe': 'Brave',
+  'epicgameslauncher.exe': 'Epic Games', 'steam.exe': 'Steam', 'battle.net.exe': 'Battle.net', 'eadesktop.exe': 'EA app', 'fl64.exe': 'FL Studio',
+  'spotify.exe': 'Spotify', 'discord.exe': 'Discord', 'obs64.exe': 'OBS', 'vlc.exe': 'VLC', 'whatsapp.exe': 'WhatsApp', 'zmatrix studio.exe': 'Zmatrix',
+};
+export function normalizarExe(x) {
+  let n = String(x == null ? '' : x).trim().replace(/^"+|"+$/g, '').split(/[\\/]/).pop().trim().toLowerCase();
+  if (n && !n.endsWith('.exe')) n += '.exe';
+  return n;
+}
+function chipExe(exe, alQuitar, clase = '') {
+  const nombre = NOMBRES_EXE[exe];
+  return C.el('span', { class: 'chip-exe ' + clase, title: nombre ? nombre + ' (' + exe + ')' : exe }, C.el('span', { class: 'mono' }, exe),
+    nombre ? C.el('span', { class: 'tenue' }, nombre) : null,
+    C.el('button', { class: 'chip-quitar', title: 'Quitar ' + exe, 'aria-label': 'Quitar ' + exe, onclick: alQuitar }, '✕'));
+}
+function avisarSinGuardar() { C.aviso('Listo. Pulsa «Guardar ajustes» para aplicarlo'); }
+// clave: 'excluir' (excepciones) o 'solo' (mis juegos)
+function listaExe(clave, vacio, textoBoton) {
+  const fps = borrador.fps;
+  const cont = C.el('div', { class: 'lista-exe', id: 'lista-' + clave });
+  const pintarLista = () => {
+    cont.textContent = '';
+    const chips = C.el('div', { class: 'chips-exe', id: 'chips-' + clave },
+      (fps[clave] || []).length ? fps[clave].map((exe) => chipExe(exe, () => { fps[clave] = fps[clave].filter((x) => x !== exe); pintarLista(); avisarSinGuardar(); }))
+        : C.el('span', { class: 'tenue' }, vacio));
+    const boton = C.el('button', { class: 'control', id: 'btnElegir-' + clave, onclick: () => elegirProceso({
+      titulo: clave === 'solo' ? 'Elige tus juegos' : 'Elige los programas que no son juegos',
+      elegidos: () => new Set(fps[clave] || []),
+      alElegir: (exe) => { fps[clave] = [...new Set([...(fps[clave] || []), exe])]; if (clave === 'excluir') fps.permitir = (fps.permitir || []).filter((x) => x !== exe); pintarLista(); },
+      alCerrar: pintarConScroll,
+    }) }, '＋ ' + textoBoton);
+    cont.append(chips, C.el('div', { class: 'fila-botones' }, boton));
+  };
+  pintarLista();
+  return cont;
+}
+// Excepciones que ya trae Zmatrix (navegadores, launchers, musica...): se pueden quitar
+function predeterminadas() {
+  const fps = borrador.fps;
+  const todas = (datos.fpsPredeterminadas || []).slice().sort();
+  const quitadas = new Set(fps.permitir || []);
+  const activas = todas.filter((x) => !quitadas.has(x));
+  const det = C.el('details', { class: 'predeterminadas', id: 'ajPredeterminadas', open: !!C.$('ajPredeterminadas')?.open },
+    C.el('summary', {}, `Incluidas en Zmatrix (${activas.length}): navegadores, Epic Games, Steam, FL Studio, Spotify, Discord…`),
+    C.el('div', { class: 'chips-exe' }, activas.map((exe) => chipExe(exe, () => { fps.permitir = [...quitadas, exe]; pintarConScroll(); avisarSinGuardar(); }, 'pred'))),
+    quitadas.size ? C.el('p', { class: 'nota' }, `Quitaste ${quitadas.size}: ${[...quitadas].join(', ')}. `,
+      C.el('button', { class: 'enlace', onclick: () => { fps.permitir = []; pintarConScroll(); avisarSinGuardar(); } }, 'Restaurar todas')) : null);
+  return det;
+}
+function pintarConScroll() { const y = C.$('vistaAjustes').scrollTop; pintar(); C.$('vistaAjustes').scrollTop = y; }
+
+/*
+ * Selector de programas abiertos (como la lista de procesos de Cheat Engine): busca, muestra el icono,
+ * el titulo de la ventana y si esta dibujando en 3D ahora (lo que el detector ve). Se pueden elegir varios.
+ */
+async function elegirProceso({ titulo, elegidos, alElegir, alCerrar }) {
+  const buscar = C.el('input', { class: 'control', id: 'procBuscar', placeholder: 'Buscar o escribir un .exe (ej. fl64.exe)', spellcheck: 'false', autocomplete: 'off' });
+  const lista = C.el('div', { class: 'lista-procesos', id: 'procLista', role: 'listbox', 'aria-label': 'Programas abiertos' }, C.el('p', { class: 'tenue' }, 'Buscando programas abiertos…'));
+  let procesos = [];
+  const cerrar = () => { fondo.remove(); document.removeEventListener('keydown', tecla, true); if (alCerrar) alCerrar(); };
+  const tecla = (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); cerrar(); } };
+  const elegir = (exe) => { if (!exe) return; alElegir(exe); pintarLista(); };
+  const fila = (p, ya) => C.el('button', { class: 'fila-proceso' + (ya ? ' elegido' : ''), role: 'option', 'aria-selected': String(ya), 'data-exe': p.exe, disabled: ya, onclick: () => elegir(p.exe) },
+    p.icono ? C.el('img', { class: 'icono-proceso', src: p.icono, alt: '' }) : C.el('span', { class: 'icono-proceso vacio' }, '▢'),
+    C.el('span', { class: 'proc-txt' }, C.el('strong', { class: 'mono' }, p.exe),
+      C.el('span', { class: 'tenue' }, [NOMBRES_EXE[p.exe], p.titulo].filter(Boolean).join(' · ') || (p.fps ? 'sin ventana' : ''))),
+    p.fps ? C.el('span', { class: 'proc-3d' + (p.frente ? ' frente' : ''), title: 'Está dibujando cuadros ahora: el detector lo vería como juego' }, `3D · ${p.fps} fps`) : null,
+    C.el('span', { class: 'proc-ya' }, ya ? '✓ agregado' : 'Agregar'));
+  const pintarLista = () => {
+    const q = buscar.value.trim().toLowerCase();
+    const ya = elegidos();
+    const vis = procesos.filter((p) => !q || p.exe.includes(q) || (p.titulo || '').toLowerCase().includes(q) || (NOMBRES_EXE[p.exe] || '').toLowerCase().includes(q));
+    lista.textContent = '';
+    const escrito = normalizarExe(q);
+    if (q && !vis.some((p) => p.exe === escrito)) lista.append(fila({ exe: escrito, titulo: 'Agregar este nombre tal cual' }, ya.has(escrito)));
+    if (!vis.length && !q) lista.append(C.el('p', { class: 'tenue' }, 'No encontré programas abiertos.'));
+    for (const p of vis) lista.append(fila(p, ya.has(p.exe)));
+  };
+  buscar.oninput = pintarLista;
+  buscar.onkeydown = (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); const b = lista.querySelector('.fila-proceso:not(:disabled)'); if (b) b.click(); } };
+  const cargar = async () => { try { procesos = await window.zm.listarProcesos(); } catch (e) { procesos = []; C.aviso('No pude leer los programas abiertos: ' + C.limpiarError(e), true); } pintarLista(); };
+  const fondo = C.el('div', { class: 'fondo-modal', id: 'modalProcesos', onclick: (ev) => { if (ev.target === fondo) cerrar(); } },
+    C.el('div', { class: 'modal-caja modal-procesos', role: 'dialog', 'aria-modal': 'true', 'aria-label': titulo },
+      C.el('h2', {}, titulo),
+      C.el('p', { class: 'nota' }, 'Abre el programa o juego y búscalo aquí. «3D» = está dibujando ahora y el detector lo contaría como juego.'),
+      buscar, lista,
+      C.el('div', { class: 'modal-botones' },
+        C.el('button', { class: 'control', onclick: () => { lista.textContent = ''; lista.append(C.el('p', { class: 'tenue' }, 'Actualizando…')); cargar(); } }, '↻ Actualizar'),
+        C.el('button', { class: 'principal', id: 'procListo', onclick: () => { cerrar(); avisarSinGuardar(); } }, 'Listo'))));
+  document.body.append(fondo);
+  document.addEventListener('keydown', tecla, true);
+  buscar.focus();
+  await cargar();
+}
 
 function pintar() {
   cerrarSelector();
   const cont = C.$('vistaAjustes');
   cont.textContent = '';
   const fps = borrador.fps;
-  const listaJuegos = C.el('textarea', { id: 'ajSolo', class: 'control', rows: 3, placeholder: 'eldenring.exe\ncs2.exe', spellcheck: 'false' }, (fps.solo || []).join('\n'));
-  listaJuegos.oninput = () => { fps.solo = lineas(listaJuegos.value); };
-  const excluir = C.el('textarea', { id: 'ajExcluir', class: 'control', rows: 2, placeholder: 'programa.exe', spellcheck: 'false' }, (fps.excluir || []).join('\n'));
-  excluir.oninput = () => { fps.excluir = lineas(excluir.value); };
-  const cajaLista = C.el('div', { class: 'sub', id: 'cajaLista', hidden: fps.modo !== 'lista' }, C.el('label', { for: 'ajSolo' }, 'Mis juegos (el nombre del .exe, uno por línea)'), listaJuegos);
+  const cajaLista = C.el('div', { class: 'sub', id: 'cajaLista', hidden: fps.modo !== 'lista' }, C.el('label', {}, 'Mis juegos'),
+    listaExe('solo', 'Aún no hay juegos en tu lista', 'Agregar juego'));
   const elegirModo = (v) => { fps.modo = v; C.$('cajaLista').hidden = v !== 'lista'; };
 
   const filasSensores = C.el('div', { class: 'sensores', id: 'filasSensores' }, metricas().map(([k, etq, unidad]) => {
@@ -84,11 +177,12 @@ function pintar() {
     C.el('div', { class: 'ajustes-rejilla' },
       seccion('FPS de juegos', 'Qué cuenta como juego para mostrar los FPS, el modo juego y la regla «Al jugar».',
         C.el('div', { class: 'opciones', role: 'radiogroup', 'aria-label': 'Detección de juegos' },
-          opcionRadio('modoFps', 'ventanas', fps.modo, 'Cualquier juego o app 3D al frente', 'En ventana, sin bordes o pantalla completa (recomendado)', elegirModo),
+          opcionRadio('modoFps', 'ventanas', fps.modo, 'Cualquier juego o app 3D al frente, menos las excepciones', 'En ventana, sin bordes o pantalla completa. Navegadores, launchers y apps de la lista de abajo no cuentan (recomendado)', elegirModo),
           opcionRadio('modoFps', 'pantalla', fps.modo, 'Solo pantalla completa', 'También ventana sin bordes que cubre el monitor', elegirModo),
           opcionRadio('modoFps', 'lista', fps.modo, 'Solo los juegos de mi lista', 'Ignora todo lo demás', elegirModo)),
         cajaLista,
-        C.el('div', { class: 'sub' }, C.el('label', { for: 'ajExcluir' }, 'Nunca contar estos programas (además de navegadores, Discord, OBS…)'), excluir),
+        C.el('div', { class: 'sub' }, C.el('label', {}, 'Excepciones: nunca cuentan como juego'),
+          listaExe('excluir', 'Sin excepciones propias', 'Agregar excepción'), predeterminadas()),
         C.el('p', { class: 'nota', id: 'ajFpsAhora' }, '')),
       seccion('Sensores', 'Elige qué sensor de LibreHardwareMonitor es cada dato. Vacío = automático. Haz clic en el campo para ver todos con su valor actual, o escribe para buscar.',
         filasSensores, C.el('p', { class: 'nota', id: 'ajFuenteSensores' }, '')),
@@ -240,7 +334,10 @@ async function pintarValores() {
     span.textContent = v == null ? '—' : `${Math.round(v * 10) / 10}${span.dataset.u ? ' ' + span.dataset.u : ''}`;
   }
   const f = C.$('ajFpsAhora');
-  if (f) f.textContent = d.fps > 0 ? `Ahora: ${Math.round(d.fps)} FPS${d.fpsApp ? ' en ' + d.fpsApp : ''}` : 'Ahora: ningún juego detectado';
+  if (!f) return;
+  const frente = (d.fpsProcesos || []).find((p) => p.frente);
+  f.textContent = d.fps > 0 ? `Ahora: ${Math.round(d.fps)} FPS${d.fpsApp ? ' en ' + d.fpsApp : ''}`
+    : frente && !frente.cuenta ? `Ahora: ningún juego (${frente.app} dibuja a ${frente.fps} fps pero es excepción)` : 'Ahora: ningún juego detectado';
 }
 async function guardar() {
   const b = C.$('btnGuardarAjustes');

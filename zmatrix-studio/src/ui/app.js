@@ -1178,12 +1178,13 @@ function iniciarArrastre(ev, fuera = false) {
   const i = fuera ? null : bajoPuntero(p);
   // Ctrl/Shift: recuadro aunque empiece sobre un elemento; si no se arrastra, suma o quita ese elemento
   if (sumar) { E.arrastre = { marco: true, p0: p, p1: p, sumar, previa: sel, clicEn: i }; return; }
-  // dentro del conjunto (aunque sea en un hueco entre elementos): se mueve el conjunto
-  if (!sumar && E.sel === 'grupo' && listo && (sel.includes(i) || (i == null && dentro(p, cajaBase())))) {
-    const movibles = sel.filter((k) => !E.diseno.elementos[k].bloqueado);
-    if (!movibles.length) return;
+  // Lo que ya esta seleccionado (con el raton o en Capas) manda: se arrastra eso aunque otra capa
+  // quede encima, y dentro de un conjunto tambien desde un hueco entre elementos. Un clic sin
+  // arrastrar elige la capa de arriba, para poder cambiar a otra.
+  const movibles = listo ? sel.filter((k) => !E.diseno.elementos[k].bloqueado) : [];
+  if (movibles.length && dentro(p, crecer(cajaBase(), E.sel === 'grupo' ? 0 : 4))) {
     if (ev.altKey) { arrastrarCopia(movibles, p); return; }
-    E.arrastre = nuevoArrastre(movibles, { p0: p });
+    E.arrastre = nuevoArrastre(movibles, { p0: p, clicArriba: i != null && !sel.includes(i) ? i : null });
     return;
   }
   if (i == null) { // espacio vacio: recuadro de seleccion
@@ -1191,19 +1192,24 @@ function iniciarArrastre(ev, fuera = false) {
     return;
   }
   // elemento de un grupo con nombre: se toma el grupo entero (salvo que ya este elegido solo el)
-  const eI = E.diseno.elementos[i];
-  let mover = null;
-  if (eI.grupo && E.sel !== i) {
-    const miembros = miembrosGrupo(eI.grupo).filter((k) => E.limites[k] && !E.diseno.elementos[k].bloqueado);
-    if (miembros.length > 1) { seleccionarVarios(miembros); mover = miembros; }
-  }
-  if (!mover) {
-    if (!sel.includes(i) || E.sel === 'grupo') seleccionar(i);
-    if (!E.limites[i]) return;
-    mover = [i];
-  }
+  let mover = elegirConClic(i);
+  if (!mover) return;
   if (ev.altKey) { arrastrarCopia(mover, p); return; }
   E.arrastre = nuevoArrastre(mover, { p0: p });
+}
+
+const crecer = (b, m) => b && { x: b.x - m, y: b.y - m, ancho: b.ancho + 2 * m, alto: b.alto + 2 * m };
+// Clic sobre el elemento i: si es de un grupo con nombre se elige el grupo entero (salvo que ya este
+// elegido solo el). Devuelve los indices que quedan para mover (o null).
+function elegirConClic(i) {
+  const eI = E.diseno.elementos[i];
+  if (!eI) return null;
+  if (eI.grupo && E.sel !== i) {
+    const miembros = miembrosGrupo(eI.grupo).filter((k) => E.limites[k] && !E.diseno.elementos[k].bloqueado);
+    if (miembros.length > 1) { seleccionarVarios(miembros); return miembros; }
+  }
+  if (!seleccion().includes(i) || E.sel === 'grupo') seleccionar(i);
+  return E.limites[i] ? [i] : null;
 }
 
 // Alt + arrastrar: se arrastra una copia y el original se queda en su lugar
@@ -1365,6 +1371,7 @@ function terminarArrastre() {
   }
   if (!a.movido) {
     if (a.copia) { E.diseno = a.antes; E.limites = []; seleccionar('diseno'); pintarTodo(); pedirLimites(); window.zm.enviarDiseno(E.diseno); }
+    else if (a.clicArriba != null) elegirConClic(a.clicArriba); // fue un clic: elige la capa de arriba
     return;
   }
   window.zm.enviarDiseno(E.diseno);

@@ -109,7 +109,7 @@ function editarCarrusel(original) {
         el('label', { class: 'campo', for: 'carSegundos' }, el('span', {}, 'Cada (segundos)'), segundos),
         el('label', { class: 'campo', for: 'carTransicion' }, el('span', {}, 'Transición'), tipo),
         el('label', { class: 'campo', for: 'carMs' }, el('span', {}, 'Duración (ms)'), ms),
-        el('button', { class: 'control', type: 'button', onclick: () => { leer(); window.zm.probarTransicion(car.transicion); C.aviso('Mira el LCD: ' + nombreTrans(car.transicion.tipo)); } }, '▶ Probar en el LCD')),
+        el('button', { class: 'control', type: 'button', onclick: () => { leer(); window.zm.probarTransicion(car.transicion, car.disenos); C.aviso('Mira el LCD: ' + nombreTrans(car.transicion.tipo) + ' al siguiente diseño y de regreso'); } }, '▶ Probar en el LCD')),
       el('div', { class: 'car-columnas' },
         el('div', {}, el('h3', {}, 'Diseños'), disponibles),
         el('div', {}, el('h3', {}, 'En el carrusel (en este orden)'), lista)),

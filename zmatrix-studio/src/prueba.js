@@ -432,6 +432,40 @@ async function correr(win, cfg) {
     await captura('04e-nuevos.png');
     for (let k = 0; k < 3; k++) { tecla('Z', ['control']); await dormir(300); }
     ok((await js('window.__zm.diseno.elementos.length')) === nA, 'Ctrl+Z quita los elementos nuevos');
+    // lo seleccionado se arrastra aunque otra capa quede encima (antes se elegia la de arriba)
+    {
+      const original = await js('JSON.stringify(window.__zm.diseno)');
+      const abajo = Math.min(iT, iG), arriba = Math.max(iT, iG);
+      await js(`(() => { const d = window.__zm.diseno, a = d.elementos[${abajo}], b = d.elementos[${arriba}]; b.x = a.x; b.y = a.y; b.alinear = a.alinear; window.zm.enviarDiseno(d); })()`);
+      await dormir(1800);
+      const otro = await js(`window.__zm.diseno.elementos.findIndex((e, i) => i !== ${abajo} && i !== ${arriba} && e.activo !== false && !e.bloqueado && window.__zm.limites[i] && window.__zmf.bajoPuntero({ x: window.__zm.limites[i].x + 1, y: window.__zm.limites[i].y + 1 }) === i)`);
+      const arrastrar = async (c, dx, dy) => {
+        mouse('mouseDown', c.x, c.y); await dormir(60);
+        for (let k = 1; k <= 6; k++) { mouse('mouseMove', c.x + dx * k / 6, c.y + dy * k / 6, ['control']); await dormir(25); }
+        mouse('mouseUp', c.x + dx, c.y + dy); await dormir(500);
+      };
+      ok((await js(`window.__zmf.bajoPuntero({ x: window.__zm.limites[${abajo}].x + window.__zm.limites[${abajo}].ancho / 2, y: window.__zm.limites[${abajo}].y + window.__zm.limites[${abajo}].alto / 2 })`)) === arriba, 'prueba: hay otra capa encima del elemento');
+      await js(`window.__zmf.seleccionar(${abajo})`); await dormir(200);
+      const x0 = await js(`[window.__zm.diseno.elementos[${abajo}].x, window.__zm.diseno.elementos[${arriba}].x]`);
+      c = await centro(abajo);
+      await arrastrar(c, 30, 0);
+      const x1 = await js(`[window.__zm.diseno.elementos[${abajo}].x, window.__zm.diseno.elementos[${arriba}].x]`);
+      ok(x1[0] !== x0[0] && x1[1] === x0[1] && (await js('window.__zm.sel')) === abajo, 'arrastrar mueve el elemento seleccionado aunque otra capa esté encima (' + x0 + ' → ' + x1 + ')');
+      tecla('Z', ['control']); await dormir(1500);
+      c = await centro(abajo);
+      mouse('mouseDown', c.x, c.y); await dormir(60); mouse('mouseUp', c.x, c.y); await dormir(300);
+      ok((await js('window.__zm.sel')) === arriba, 'un clic sin arrastrar sí elige la capa de arriba');
+      if (otro >= 0) {
+        await js(`window.__zmf.seleccionarVarios([${abajo}, ${otro}])`); await dormir(300);
+        const g0 = await js(`[${abajo}, ${otro}, ${arriba}].map(i => window.__zm.diseno.elementos[i].x)`);
+        c = await centro(abajo);
+        await arrastrar(c, 24, 0);
+        const g1 = await js(`[${abajo}, ${otro}, ${arriba}].map(i => window.__zm.diseno.elementos[i].x)`);
+        ok(g1[0] !== g0[0] && g1[1] !== g0[1] && g1[2] === g0[2] && (await js("window.__zm.sel === 'grupo'")), 'arrastrar un conjunto lo mueve entero aunque otra capa esté encima (' + g0 + ' → ' + g1 + ')');
+        tecla('Z', ['control']); await dormir(400);
+      } else ok(false, 'prueba: no encontré un tercer elemento para el conjunto');
+      await js(`window.__zm.diseno = JSON.parse(${JSON.stringify(original)}); window.zm.enviarDiseno(window.__zm.diseno); window.__zmf.seleccionar('diseno');`); await dormir(1500);
+    }
   }
 
   // 5) ocultar una capa con el ojo
@@ -567,18 +601,49 @@ async function correr(win, cfg) {
   ok((await js("document.getElementById('map-pumpFan').value")) === '', '«Automático» vacía la elección');
   ok(await js("!!document.getElementById('ajUsbIcono')"), 'Ajustes tiene el interruptor del icono USB');
   ok(await js("!!document.getElementById('ajLhmDirecto') && document.getElementById('ajLhmDirecto').checked"), 'Ajustes: leer sensores sin abrir LHM viene activado');
+  // excepciones: lista de programas abiertos (como Cheat Engine), chips legibles y predeterminadas
+  await js("document.getElementById('btnElegir-excluir').click()"); await dormir(300);
+  let filasProc = 0;
+  for (let i = 0; i < 40 && !filasProc; i++) { await dormir(200); filasProc = await js("document.querySelectorAll('#procLista .fila-proceso').length"); }
+  ok(filasProc > 3, 'el selector muestra los programas abiertos (' + filasProc + ')');
+  await captura('18c-procesos.png');
+  await js("(()=>{const i=document.getElementById('procBuscar'); i.value='MiLauncher'; i.dispatchEvent(new Event('input'));})()"); await dormir(150);
+  ok((await js("document.querySelector('#procLista .fila-proceso')?.dataset.exe")) === 'milauncher.exe', 'se puede escribir un nombre que no está abierto (se agrega .exe)');
+  await js("document.querySelector('#procLista .fila-proceso').click()"); await dormir(150);
+  ok(await js("document.querySelector('#procLista .fila-proceso').disabled"), 'el programa elegido queda marcado como agregado');
+  await js("document.getElementById('procListo').click()"); await dormir(300);
+  ok(!(await js("!!document.getElementById('modalProcesos')")), 'Listo cierra el selector');
+  const chip = await js("(()=>{const c=document.querySelector('#chips-excluir .chip-exe .mono'); return c && { t: c.textContent, color: getComputedStyle(c).color }; })()");
+  ok(chip && chip.t === 'milauncher.exe', 'la excepción aparece en la lista');
+  const luz = chip ? chip.color.match(/\d+/g).slice(0, 3).map(Number).reduce((a, b) => a + b, 0) : 0;
+  ok(luz > 450, 'el texto de la excepción se lee (claro sobre oscuro: ' + (chip && chip.color) + ')');
+  ok((await js("[...document.querySelectorAll('#ajPredeterminadas .chip-exe .mono')].map(c => c.textContent)")).includes('msedge.exe'), 'las excepciones incluidas (Edge, Epic, FL Studio…) se ven en la lista');
+  await js("[...document.querySelectorAll('#ajPredeterminadas .chip-exe')].find(c => c.textContent.includes('chrome.exe')).querySelector('.chip-quitar').click()"); await dormir(200);
+  ok(!(await js("[...document.querySelectorAll('#ajPredeterminadas .chip-exe .mono')].map(c => c.textContent)")).includes('chrome.exe'), 'una incluida se puede quitar');
   await js("document.getElementById('r-modoFps-pantalla').click()");
   await js("document.getElementById('btnGuardarAjustes').click()");
   let reinicio = '';
   for (let i = 0; i < 40 && !reinicio.includes('reinició'); i++) { await dormir(250); reinicio = await js("document.getElementById('aviso').textContent"); }
   ok(reinicio.includes('reinició'), 'guardar un cambio de FPS reinicia el motor (' + reinicio + ')');
   ok((await js('window.zm.leerAjustes()')).ajustes.fps.modo === 'pantalla', 'el modo de FPS queda guardado');
+  const fpsAj = (await js('window.zm.leerAjustes()')).ajustes.fps;
+  ok(fpsAj.excluir.includes('milauncher.exe') && fpsAj.permitir.includes('chrome.exe'), 'se guardan la excepción nueva y la incluida que se quitó');
   let est = '';
   for (let i = 0; i < 40 && !est.includes('enviando'); i++) { await dormir(250); est = await js("document.getElementById('estadoTxt').textContent"); }
   ok(est.includes('enviando'), 'tras reiniciar, el LCD vuelve a recibir (' + est + ')');
   await captura('18-ajustes.png');
   await js("document.getElementById('r-modoFps-ventanas').click()");
+  await js("document.querySelector('#chips-excluir .chip-quitar').click()"); await dormir(100);
+  await js("[...document.querySelectorAll('#ajPredeterminadas .enlace')].find(b => b.textContent.includes('Restaurar')).click()"); await dormir(100);
   await js("document.getElementById('btnGuardarAjustes').click()"); await dormir(3000);
+  const fpsAj2 = (await js('window.zm.leerAjustes()')).ajustes.fps;
+  ok(!fpsAj2.excluir.length && !fpsAj2.permitir.length, 'quitar la excepción y restaurar las incluidas');
+  // probar una transicion: pasa a otro diseno y regresa (entre el mismo diseno no se notaba)
+  const antesProbar = (await js('window.zm.leerAjustes()')).ajustes;
+  const rProbar = await js("window.zm.probarTransicion({ tipo: 'disolver', ms: 300 }, [])");
+  ok(rProbar && typeof rProbar.otro === 'string', 'Probar transición usa otro diseño (' + JSON.stringify(rProbar) + ')');
+  await dormir(2600);
+  ok(JSON.stringify((await js('window.zm.leerAjustes()')).ajustes) === JSON.stringify(antesProbar), 'Probar no cambia los ajustes ni el diseño guardado');
 
   // 7e2) color de la app, diagnóstico, registro y Ayuda
   {

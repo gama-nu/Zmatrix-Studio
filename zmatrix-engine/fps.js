@@ -15,13 +15,31 @@ const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 
-// Programas que dibujan cuadros pero no son juegos
+// Programas que dibujan cuadros pero no son juegos (el usuario puede quitar cualquiera en Ajustes)
 const EXCLUIDOS = [
-  'dwm.exe', 'explorer.exe', 'chrome.exe', 'msedge.exe', 'firefox.exe', 'opera.exe', 'opera_gx.exe', 'brave.exe', 'vivaldi.exe',
-  'discord.exe', 'spotify.exe', 'steamwebhelper.exe', 'epicwebhelper.exe', 'searchhost.exe', 'startmenuexperiencehost.exe',
-  'shellexperiencehost.exe', 'textinputhost.exe', 'applicationframehost.exe', 'code.exe', 'mastercenter.exe',
-  'librehardwaremonitor.exe', 'obs64.exe', 'radeonsoftware.exe', 'amdrsserv.exe', 'powershell.exe', 'windowsterminal.exe', 'cmd.exe', 'conhost.exe', 'openconsole.exe',
+  // navegadores y vistas web
+  'chrome.exe', 'msedge.exe', 'msedgewebview2.exe', 'firefox.exe', 'opera.exe', 'opera_gx.exe', 'brave.exe', 'vivaldi.exe',
+  // tiendas y launchers de juegos
+  'epicgameslauncher.exe', 'epicwebhelper.exe', 'steam.exe', 'steamwebhelper.exe', 'battle.net.exe', 'eadesktop.exe', 'origin.exe',
+  'galaxyclient.exe', 'upc.exe', 'ubisoftconnect.exe', 'riotclientux.exe', 'riotclientservices.exe', 'xboxpcapp.exe',
+  // musica, video y estudio
+  'spotify.exe', 'fl64.exe', 'fl.exe', 'vlc.exe', 'mpc-hc64.exe', 'mpc-be64.exe', 'potplayermini64.exe', 'wmplayer.exe',
+  'microsoft.media.player.exe', 'video.ui.exe', 'obs64.exe',
+  // chat
+  'discord.exe', 'whatsapp.exe', 'telegram.exe', 'ms-teams.exe', 'teams.exe', 'slack.exe', 'zoom.exe',
+  // Windows, utilidades y el propio Zmatrix
+  'dwm.exe', 'explorer.exe', 'searchhost.exe', 'startmenuexperiencehost.exe', 'shellexperiencehost.exe', 'textinputhost.exe',
+  'applicationframehost.exe', 'code.exe', 'mastercenter.exe', 'librehardwaremonitor.exe', 'radeonsoftware.exe', 'amdrsserv.exe',
+  'nvidia app.exe', 'nvidia overlay.exe', 'powershell.exe', 'windowsterminal.exe', 'cmd.exe', 'conhost.exe', 'openconsole.exe',
+  'zmatrix studio.exe', 'electron.exe',
 ];
+
+// "C:\\Juegos\\Algo.EXE", "\"algo.exe\"" o "algo" -> "algo.exe"
+function normalizarExe(x) {
+  let n = String(x == null ? '' : x).trim().replace(/^"+|"+$/g, '').split(/[\\/]/).pop().trim().toLowerCase();
+  if (n && !n.endsWith('.exe')) n += '.exe';
+  return n;
+}
 
 const FRENTE_PS = [
   'Add-Type @"',
@@ -67,14 +85,16 @@ function porLineas(stream, alLinea) {
 class FpsPresentMon {
   /*
    * opc.comandoPM / opc.comandoFrente: [ejecutable, ...args] (se pueden reemplazar en pruebas)
-   * opc.excluir: nombres de .exe extra a ignorar
+   * opc.excluir: nombres de .exe extra a ignorar (excepciones del usuario)
+   * opc.permitir: excepciones predeterminadas que el usuario quito (si cuentan como juego)
    */
   constructor(opc = {}) {
-    this.excluidos = new Set([...EXCLUIDOS, ...(opc.excluir || [])].map((x) => x.toLowerCase()));
+    const permitir = new Set((opc.permitir || []).map(normalizarExe));
+    this.excluidos = new Set([...EXCLUIDOS.filter((x) => !permitir.has(x)), ...(opc.excluir || []).map(normalizarExe)].filter(Boolean));
     // modo: "ventanas" (cualquier app 3D al frente), "pantalla" (solo pantalla completa o sin bordes),
     //       "lista" (solo los .exe de opc.solo)
     this.modo = ['pantalla', 'lista'].includes(opc.modo) ? opc.modo : 'ventanas';
-    this.solo = new Set((opc.solo || []).map((x) => String(x).trim().toLowerCase()).filter(Boolean));
+    this.solo = new Set((opc.solo || []).map(normalizarExe).filter(Boolean));
     this.frenteCompleta = true;
     this.comandoPM = opc.comandoPM || [opc.exe, '--output_stdout', '--no_console_stats', '--stop_existing_session',
       '--session_name', 'ZmatrixFPS', '--no_track_input', '--no_track_gpu', '--no_track_display', '--exclude', 'dwm.exe'];
@@ -84,6 +104,7 @@ class FpsPresentMon {
     this.cols = null;
     this.error = '';
     this.vivo = false;
+    this.filas = 0; // cuadros recibidos: si ya llegaron, PresentMon funciona y su respuesta manda
   }
 
   iniciar() {
@@ -118,31 +139,50 @@ class FpsPresentMon {
     if (!(pid > 0) || !(ms > 0) || ms > 1000) return;
     let st = this.porPid.get(pid);
     if (!st) { st = { app: c[this.cols.app] || '', cuadros: [], ultimo: 0 }; this.porPid.set(pid, st); }
+    this.filas++;
     st.cuadros.push(ms);
     if (st.cuadros.length > 1000) st.cuadros.splice(0, st.cuadros.length - 1000);
     st.ultimo = Date.now();
   }
 
-  // FPS del proceso indicado: cuadros dentro del ultimo segundo de tiempo de juego
-  fpsDe(pid, ahora = Date.now()) {
+  // Cuadros por segundo de un proceso (en el ultimo segundo), sin aplicar reglas
+  fpsCrudo(pid, ahora = Date.now()) {
     const st = this.porPid.get(pid);
     if (!st || ahora - st.ultimo > 1500) return null;
-    const app = st.app.toLowerCase();
-    if (this.modo === 'lista') { if (!this.solo.has(app)) return null; }
-    else if (this.excluidos.has(app)) return null;
-    if (this.modo === 'pantalla' && pid === this.frente && !this.frenteCompleta) return null;
     let suma = 0, n = 0;
     for (let i = st.cuadros.length - 1; i >= 0 && suma < 1000; i--) { suma += st.cuadros[i]; n++; }
     return n >= 2 && suma > 0 ? (n * 1000) / suma : null;
+  }
+
+  // ¿Este programa cuenta como juego segun el modo y las excepciones?
+  cuenta(app) {
+    const a = String(app || '').toLowerCase();
+    return this.modo === 'lista' ? this.solo.has(a) : !this.excluidos.has(a);
+  }
+
+  // FPS del proceso indicado: cuadros dentro del ultimo segundo de tiempo de juego
+  fpsDe(pid, ahora = Date.now()) {
+    const st = this.porPid.get(pid);
+    if (!st || !this.cuenta(st.app)) return null;
+    if (this.modo === 'pantalla' && pid === this.frente && !this.frenteCompleta) return null;
+    return this.fpsCrudo(pid, ahora);
   }
 
   async leer() {
     if (!this.vivo) throw new Error(this.error || 'PresentMon no esta corriendo');
     const ahora = Date.now();
     for (const [pid, st] of this.porPid) if (ahora - st.ultimo > 10000) this.porPid.delete(pid);
-    const fps = this.frente ? this.fpsDe(this.frente, ahora) : null;
+    let fps = this.frente ? this.fpsDe(this.frente, ahora) : null;
     const st = this.frente && this.porPid.get(this.frente);
-    return { fps, fpsApp: fps != null && st ? st.app : null };
+    // Si PresentMon ya esta midiendo, su "no hay juego" es definitivo (0): asi el FPS del driver
+    // (que cuenta navegadores, videos y launchers) no se cuela y se respetan las excepciones.
+    if (fps == null && this.frente && this.filas > 0) fps = 0;
+    const fpsProcesos = [];
+    for (const [pid, p] of this.porPid) {
+      const f = this.fpsCrudo(pid, ahora);
+      if (f != null) fpsProcesos.push({ app: p.app, pid, fps: Math.round(f), frente: pid === this.frente, cuenta: this.cuenta(p.app) });
+    }
+    return { fps, fpsApp: fps > 0 && st ? st.app : null, fpsProcesos };
   }
 
   cerrar() {
@@ -151,4 +191,4 @@ class FpsPresentMon {
   }
 }
 
-module.exports = { FpsPresentMon, buscarPresentMon, EXCLUIDOS };
+module.exports = { FpsPresentMon, buscarPresentMon, EXCLUIDOS, normalizarExe };
