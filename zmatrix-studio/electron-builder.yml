@@ -3,7 +3,7 @@
 # NO cambiar appId nunca: Windows lo usa para reconocer la app al actualizar y desinstalar.
 appId: io.github.gamanu.zmatrix
 productName: Zmatrix Studio          # nombre del .exe y del grupo en el Administrador de tareas: «Zmatrix Studio (N)»
-copyright: Copyright © 2026 GamaNu
+copyright: Copyright © 2026 gama-nu
 directories:
   output: dist
   buildResources: build
@@ -79,6 +79,6 @@ nsis:
 
 publish:
   provider: github
-  owner: GamaNu
+  owner: gama-nu
   repo: Zmatrix-Studio              # en GitHub los nombres no llevan espacios: «Zmatrix Studio» queda Zmatrix-Studio
   releaseType: draft                 # el release queda en borrador: nadie lo recibe hasta que se publica a mano

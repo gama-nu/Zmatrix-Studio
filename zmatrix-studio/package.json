@@ -19,10 +19,10 @@
   "dependencies": {
     "electron-updater": "^6.8.11"
   },
-  "author": "GamaNu",
-  "homepage": "https://github.com/GamaNu/Zmatrix-Studio",
+  "author": "gama-nu",
+  "homepage": "https://github.com/gama-nu/Zmatrix-Studio",
   "repository": {
     "type": "git",
-    "url": "https://github.com/GamaNu/Zmatrix-Studio.git"
+    "url": "https://github.com/gama-nu/Zmatrix-Studio.git"
   }
 }
