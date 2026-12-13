@@ -54,7 +54,7 @@ let ultimoEstado = null;
 let ultimasStats = null;
 let actualizador = null;
 const config = {
-  ultimoDiseno: 'panel-cristal', lcd: true,
+  ultimoDiseno: 'panel-cristal-alertas-temp', lcd: true,
   // ajustes globales (pantalla Ajustes): se aplican a todo diseno que llega al motor
   ajustes: { fps: { modo: 'ventanas', solo: [], excluir: [], permitir: [] }, mapa: {}, lhm: { iniciar: true, ocultarIcono: true }, usb: { ocultarIcono: true }, previaFps: 15,
     // transicion al cambiar de diseno (reglas, bandeja, galeria); el carrusel tiene la suya

@@ -221,7 +221,7 @@ function pintarAuto() {
   pintarEstadoAuto();
 }
 function sugerido(tipo) {
-  const pref = { juego: ['panel-cristal', 'datos'], musica: ['musica-tunel', 'musica-barras', 'musica-led'], horario: ['hora', 'anim-nieve'] }[tipo] || [];
+  const pref = { juego: ['gamer-hud', 'panel-cristal-alertas-temp'], musica: ['musica-tunel', 'musica-barras', 'musica-led'], horario: ['grande-reloj', 'anim-nieve'] }[tipo] || [];
   return pref.find((n) => disenos.includes(n)) || C.E.nombre;
 }
 function hora(r, k, def) {

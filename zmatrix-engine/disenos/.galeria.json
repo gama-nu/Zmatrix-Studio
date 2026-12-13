@@ -6,7 +6,7 @@
       "nombre": "Metricas",
       "plegado": false,
       "disenos": [
-        "panel-cristal",
+        "panel-cristal-alertas-temp",
         "CPU-GPU-Music",
         "panel-gris",
         "grande-cuadrantes",
@@ -75,7 +75,7 @@
       "nombre": "Musica",
       "plegado": false,
       "disenos": [
-        "test",
+        "Basic",
         "grande-cancion",
         "musica-ahora",
         "musica-synthwave",

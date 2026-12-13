@@ -33,7 +33,7 @@ async function correr(win, cfg) {
   let conMini = 0;
   for (let i = 0; i < 40 && conMini < 3; i++) { await dormir(300); conMini = await js("[...document.querySelectorAll('.tarjeta-diseno img.miniatura')].filter(i => i.getAttribute('src')).length"); }
   ok(conMini >= 3, 'las miniaturas se generan (' + conMini + ')');
-  ok((await js("document.querySelector('.tarjeta-diseno.actual')?.dataset.nombre")) === 'panel-cristal', 'la tarjeta del diseño en el LCD está marcada');
+  ok((await js("document.querySelector('.tarjeta-diseno.actual')?.dataset.nombre")) === 'panel-cristal-alertas-temp', 'la tarjeta del diseño en el LCD está marcada');
   let srcInicio = '';
   for (let i = 0; i < 20 && !srcInicio; i++) { await dormir(150); srcInicio = await js("document.getElementById('previaInicio').getAttribute('src') || ''"); }
   ok(srcInicio.startsWith('blob:'), 'el Inicio muestra el LCD en vivo');
@@ -53,7 +53,7 @@ async function correr(win, cfg) {
       return true;
     })()`);
     const nombres = await js('window.zm.listarDisenos()');
-    const [d1, d2] = nombres.filter((n) => n !== 'panel-cristal');
+    const [d1, d2] = nombres.filter((n) => n !== 'panel-cristal-alertas-temp');
     await js("document.getElementById('btnNuevoGrupo').click()"); await dormir(300);
     await js("document.getElementById('modalInput').value = 'Relojes'; document.getElementById('modalForm').requestSubmit()"); await dormir(600);
     ok((await js("[...document.querySelectorAll('.grupo-nombre')].map(e => e.textContent)")).includes('Relojes'), 'galería: se crea un grupo con nombre');

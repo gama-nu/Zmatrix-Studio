@@ -3,6 +3,6 @@
 RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$RAIZ/zmatrix-studio"
 rm -rf /tmp/zmprueba /tmp/zmud
-export ZM_PRUEBA="{\"guion\":true,\"sim\":true,\"usbFalso\":\"$RAIZ/zmatrix-engine/test/falsos/usb-falso.js\",\"diseno\":\"${1:-panel-cristal}\",\"salida\":\"/tmp/zmprueba\",\"disenosDir\":\"/tmp/zmud/disenos\",\"userData\":\"/tmp/zmud\",\"audioArchivo\":\"/tmp/musica-prueba.wav\"}"
+export ZM_PRUEBA="{\"guion\":true,\"sim\":true,\"usbFalso\":\"$RAIZ/zmatrix-engine/test/falsos/usb-falso.js\",\"diseno\":\"${1:-panel-cristal-alertas-temp}\",\"salida\":\"/tmp/zmprueba\",\"disenosDir\":\"/tmp/zmud/disenos\",\"userData\":\"/tmp/zmud\",\"audioArchivo\":\"/tmp/musica-prueba.wav\"}"
 env -u NODE_OPTIONS timeout 480 xvfb-run -a -s "-screen 0 1600x1000x24" ./node_modules/.bin/electron --no-sandbox --disable-gpu . 2>&1 | grep -E "^(OK|FALLO)|PRUEBA|DEPURA|Error|error|\[js\]|\[ventana\]" | grep -v -E "dbus|viz|gpu|gl_" | head -50
 echo "salida=${PIPESTATUS[0]}"
