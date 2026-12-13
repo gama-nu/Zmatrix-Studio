@@ -1688,7 +1688,11 @@ async function iniciar() {
   zm.on('estado', pintarEstado);
   zm.on('stats', pintarStats);
   zm.on('error', (msg) => aviso(msg, true));
+  // medios del diseno que no existen (borrados o movidos): el LCD sigue, en negro donde iban
+  const avisarFaltan = (l) => { if (l && l.length) aviso('No encuentro ' + l.map((x) => String(x).split(/[\\/]/).pop()).join(', ') + ': se ve en negro. Vuelve a elegir el archivo.', true); };
+  zm.on('faltan', avisarFaltan);
   const info = await zm.info();
+  avisarFaltan(info.faltan);
   pintarAudio(info.audio);
   E.lcd = info.lcd;
   if (info.estado) pintarEstado(info.estado); // el motor pudo conectar antes de que abriera la ventana

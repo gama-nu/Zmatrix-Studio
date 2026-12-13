@@ -18,6 +18,7 @@
  *
  * Servicio -> app  { ev, ... }
  *   listo, estado { usb, motivo }, cuadro { jpeg }, stats { ... } (1 vez por segundo),
+ *   faltan { archivos: [rutas] } (medios del diseno que no existen; [] cuando ya no falta nada),
  *   modo { ahorro }, respuesta { id, datos | error }, error { mensaje }, fin
  */
 const path = require('path');
@@ -58,6 +59,7 @@ async function iniciar(m) {
   if (m.previaFps) previa.fps = m.previaFps;
   motor = new Motor(m.diseno || {}, { baseDir: m.baseDir || path.join(__dirname), datosDir: m.datosDir || null, simSensores: !!m.sim, simJuego: !!m.simJuego });
   motor.alCambiarModo = (ahorro) => enviar({ ev: 'modo', ahorro });
+  motor.alFaltarMedio = (archivos) => enviar({ ev: 'faltan', archivos }); // la app avisa (el motor sigue, en negro)
   await motor.iniciar();
   enviar({ ev: 'listo', version: require('./package.json').version });
   let segundo = Date.now();

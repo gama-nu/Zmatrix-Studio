@@ -277,6 +277,9 @@ class Motor {
     this.datosDir = opc.datosDir ? path.resolve(opc.datosDir) : null;
     this.simSensores = !!opc.simSensores;
     this.simJuego = !!opc.simJuego; // pruebas: finge un juego abierto a 144 FPS
+    this.esperaSensoresMs = opc.esperaSensoresMs; // cuanto espera iniciar() a los sensores reales (3 s)
+    this.faltantes = [];       // medios del diseno que no existen (se dibujan en negro; la app avisa)
+    this.alFaltarMedio = null; // (lista de rutas) => ... cuando cambia la lista de faltantes
     this.lector = null;
     this.ultimoFrame = null;   // ImageData del video
     this.fondoImg = null;      // canvas con la imagen de fondo ya ajustada
@@ -318,6 +321,7 @@ class Motor {
       await this.cargarImagenesDiseno(nuevo);
       this.revisarMedios();
       this.invalidarCache();
+      this.revisarFaltantes();
       return true;
     } catch (e) {
       this.diseno = previo;
@@ -542,7 +546,7 @@ class Motor {
     if ((f.tipo === 'video' || f.tipo === 'gif' || f.tipo === 'imagen') && !f.ruta) return;
     if (f.tipo === 'video' || f.tipo === 'gif') {
       const ruta = this.ruta(f.ruta);
-      if (!fs.existsSync(ruta)) throw new Error('No existe el archivo de fondo: ' + ruta);
+      if (!fs.existsSync(ruta)) return; // archivo borrado o movido: fondo negro; revisarFaltantes() avisa a la app
       this.fpsFuente = fpsDeArchivo(ruta);
       const auto = this.diseno.fps === 'auto';
       if (auto && !this.fpsFuente) console.warn('Aviso: no pude leer los fps del archivo; uso 24.');
@@ -560,8 +564,9 @@ class Motor {
       this.kEnvio = 0;     // envios hechos con este fondo
     } else if (f.tipo === 'imagen') {
       const ruta = this.ruta(f.ruta);
-      if (!fs.existsSync(ruta)) throw new Error('No existe la imagen de fondo: ' + ruta);
-      const img = await loadImage(ruta);
+      if (!fs.existsSync(ruta)) return; // archivo borrado o movido: fondo negro; revisarFaltantes() avisa a la app
+      let img;
+      try { img = await loadImage(ruta); } catch (e) { console.warn('Aviso: no pude abrir la imagen de fondo ' + ruta + ': ' + e.message); return; }
       const c = createCanvas(W, H);
       const x = c.getContext('2d');
       x.fillStyle = '#000';
@@ -586,7 +591,24 @@ class Motor {
   async iniciar() {
     const fuentes = registrarFuentes(this.baseDir);
     this.fuentes = fuentes;
-    this.sens = await crearSensores(this.diseno.sensores, this.simSensores, this.baseDir);
+    // Los sensores reales pueden tardar (abrir LibreHardwareMonitor espera hasta ~35 s, o nunca responde si
+    // le falta .NET): el motor NO los espera mas de unos segundos. Mientras, las metricas salen "--" y el
+    // LCD ya muestra el diseno; cuando llegan, se usan. (Antes la app se rendia con "el servicio no respondio".)
+    const promesaSens = crearSensores(this.diseno.sensores, this.simSensores, this.baseDir).then((s) => {
+      if (this.parar) { try { if (s.prov.cerrar) s.prov.cerrar(); } catch (_) {} return; }
+      this.sens = s;
+      if (this.sensoresEnFondo) console.log('Sensores listos: ' + s.nombre);
+    }).catch((e) => { console.warn('Aviso: no pude iniciar los sensores: ' + e.message); });
+    const esperaSens = this.simSensores ? 60000 : (this.esperaSensoresMs != null ? this.esperaSensoresMs : 3000);
+    let tEspera;
+    await Promise.race([promesaSens, new Promise((r) => { tEspera = setTimeout(r, esperaSens); })]);
+    clearTimeout(tEspera);
+    if (!this.sens) {
+      this.sensoresEnFondo = true;
+      this.sens = { nombre: 'iniciando sensores...', prov: { leer: async () => ({}) }, pm: null };
+      console.log('Los sensores siguen iniciando; el LCD arranca sin esperarlos');
+    }
+    this.promesaSensores = promesaSens;
     const leer = async () => {
       // fps/fpsApp se borran si ya nadie los da: si no, el ultimo FPS se quedaba pegado (modo juego sin juego)
       try { Object.assign(this.datos, { fps: null, fpsApp: null }, await this.sens.prov.leer()); } catch (_) {}
@@ -605,6 +627,7 @@ class Motor {
     await this.prepararFondo();
     await this.cargarImagenesDiseno(this.diseno);
     this.revisarMedios();
+    this.revisarFaltantes();
   }
 
   // El lector de la cancion solo corre si el diseno muestra algo de ella
@@ -691,6 +714,29 @@ class Motor {
     }
     this.tHistorial = ahora;
     this.vHistorial = (this.vHistorial || 0) + 1;
+  }
+
+  // Medios del diseno que no existen (borrados, movidos, o de otra PC): se ven en negro y la app avisa
+  listaFaltantes(d = this.diseno) {
+    const r = [];
+    const ver = (p) => { if (typeof p === 'string' && p && !r.includes(p) && !fs.existsSync(this.ruta(p))) r.push(p); };
+    const f = d.fondo || {};
+    if (f.tipo === 'video' || f.tipo === 'gif' || f.tipo === 'imagen') ver(f.ruta);
+    for (const e of d.elementos || []) {
+      if (e.activo === false) continue;
+      if (e.tipo === 'imagen') ver(e.ruta);
+      if (e.tipo === 'forma') { if (e.video) ver(e.video); else ver(e.imagen); }
+    }
+    return r;
+  }
+  revisarFaltantes() {
+    const l = this.listaFaltantes();
+    const clave = l.join('|');
+    if (clave === this.claveFaltantes) return;
+    this.claveFaltantes = clave;
+    this.faltantes = l;
+    if (l.length) console.warn('Aviso: faltan archivos del diseno (se ven en negro): ' + l.join(', '));
+    if (this.alFaltarMedio) { try { this.alFaltarMedio(l); } catch (_) {} }
   }
 
   async cargarImagenesDiseno(d) {

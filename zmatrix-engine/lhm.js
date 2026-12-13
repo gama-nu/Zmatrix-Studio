@@ -61,6 +61,34 @@ function ajustarConfig(rutaConfig, opciones = OPCIONES) {
   return xml;
 }
 
+/*
+ * Las versiones nuevas de LHM (.NET 8/10) necesitan el ".NET Desktop Runtime" instalado en Windows.
+ * Sin el, LibreHardwareMonitor.exe no abre (sin ningun aviso) y antes Zmatrix esperaba 20 s en balde.
+ * Devuelve el nombre de lo que falta (p. ej. ".NET Desktop Runtime 10") o null si esta todo.
+ * opc.raices: carpetas dotnet donde buscar (pruebas)
+ */
+function faltaDotnet(exe, opc = {}) {
+  const rc = path.join(path.dirname(exe), path.basename(exe, path.extname(exe)) + '.runtimeconfig.json');
+  let j;
+  try { j = JSON.parse(fs.readFileSync(rc, 'utf8')); } catch (_) { return null; } // .NET Framework: viene con Windows
+  const ro = j.runtimeOptions || {};
+  const fws = ro.frameworks || (ro.framework ? [ro.framework] : []);
+  const raices = opc.raices || [process.env.DOTNET_ROOT, process.env.ProgramFiles && path.join(process.env.ProgramFiles, 'dotnet'), process.env['ProgramFiles(x86)'] && path.join(process.env['ProgramFiles(x86)'], 'dotnet')].filter(Boolean);
+  for (const fw of fws) {
+    if (!fw || !fw.name || !fw.version) continue;
+    const [may, men] = String(fw.version).split('.').map(Number);
+    const hay = raices.some((r) => {
+      let vs = [];
+      try { vs = fs.readdirSync(path.join(r, 'shared', fw.name)); } catch (_) { return false; }
+      return vs.some((v) => { const [a, b] = v.split('.').map(Number); return a === may && b >= (men || 0); });
+    });
+    // el "Desktop Runtime" trae tambien el runtime base: si la app usa los dos, ese es el que hay que instalar
+    const escritorio = fws.some((x) => x && x.name === 'Microsoft.WindowsDesktop.App');
+    if (!hay) return (escritorio ? '.NET Desktop Runtime ' : '.NET Runtime ') + may + ' (x64)';
+  }
+  return null;
+}
+
 async function responde(url) {
   try {
     const r = await fetch(url, { signal: AbortSignal.timeout(800) });
@@ -80,6 +108,8 @@ async function asegurarLHM({ baseDir, url = 'http://localhost:8085/data.json', c
   if (await responde(url)) return { estado: 'ya-corria' };
   const exe = comando ? null : buscarLHM(baseDir);
   if (!comando && !exe) return { estado: 'no-encontrado' };
+  const falta = exe && process.platform === 'win32' ? faltaDotnet(exe) : null;
+  if (falta) return { estado: 'error', mensaje: 'falta instalar el ' + falta + ' de Microsoft (https://dotnet.microsoft.com/download): sin el LibreHardwareMonitor no abre' };
   try {
     if (exe) ajustarConfig(path.join(path.dirname(exe), 'LibreHardwareMonitor.config'), oculto ? OPCIONES_OCULTO : OPCIONES);
   } catch (e) {
@@ -295,7 +325,7 @@ function infoLHM(baseDir) {
   let config = '';
   try { config = (fs.readFileSync(path.join(d, 'LibreHardwareMonitor.config'), 'utf8').match(/<add key="(runWebServerMenuItem|startMinMenuItem|minTrayMenuItem|minCloseMenuItem|listenerPort)" value="[^"]*"/g) || []).join(' '); } catch (_) {}
   const dll = path.join(d, 'LibreHardwareMonitorLib.dll');
-  return { encontrado: true, carpeta: d, net8: fs.existsSync(dll) ? esNet8(dll) : null, config, archivos: archivos.slice(0, 60) };
+  return { encontrado: true, carpeta: d, faltaDotnet: faltaDotnet(exe), net8: fs.existsSync(dll) ? esNet8(dll) : null, config, archivos: archivos.slice(0, 60) };
 }
 
-module.exports = { infoLHM, ocultarVentana, OPCIONES_OCULTO, iniciarDirecto, buscarLibreria, LHMDirecto, responde, asegurarLHM, ajustarConfig, buscarLHM, OPCIONES, entradasLHM, ocultarIconoLHM, ocultarIconoLHMLuego };
+module.exports = { faltaDotnet, infoLHM, ocultarVentana, OPCIONES_OCULTO, iniciarDirecto, buscarLibreria, LHMDirecto, responde, asegurarLHM, ajustarConfig, buscarLHM, OPCIONES, entradasLHM, ocultarIconoLHM, ocultarIconoLHMLuego };

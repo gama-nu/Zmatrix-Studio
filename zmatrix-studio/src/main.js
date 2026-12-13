@@ -25,6 +25,7 @@ try { optimizarMod = motorMod('optimizar'); } catch (_) {} // motor 1.0.4 o post
 const galeria = require('./galeria');
 const procesos = require('./procesos');
 const datos = require('./datos');
+const biblioteca = require('./biblioteca');
 const PRUEBA = process.env.ZM_PRUEBA ? JSON.parse(process.env.ZM_PRUEBA) : null; // solo pruebas automaticas
 if (PRUEBA) process.on('uncaughtException', (e) => { console.error('EXCEPCION', e.message); });
 
@@ -52,6 +53,7 @@ let sucio = false; // el editor tiene cambios sin guardar
 let cerrando = false; // saliendo o reiniciando
 let ultimoEstado = null;
 let ultimasStats = null;
+let ultimosFaltan = []; // medios del diseno en el LCD que no existen (aviso en el editor)
 let actualizador = null;
 const config = {
   ultimoDiseno: 'panel-cristal-alertas-temp', lcd: true,
@@ -118,8 +120,22 @@ function guardarConfig() {
 const nombreValido = (n) => typeof n === 'string' && /^[\w\- ]{1,60}$/.test(n);
 const rutaDiseno = (n) => path.join(DISENOS_DIR, n + '.json');
 
+// Disenos viejos con medios fuera de Zmatrix (C:\Users\...\Downloads\x.mp4): si el archivo existe se copia
+// a la biblioteca (datos\media) y el diseno se guarda con la ruta nueva. Lo que falta se queda igual:
+// el motor lo dibuja en negro y la app avisa (ver evento "faltan").
+function migrarMedios(nombre, diseno, guardar) {
+  try {
+    const r = biblioteca.migrarDiseno(diseno, { datosDir: DATOS_DIR, bases: BASES });
+    if (r.cambiado) {
+      for (const c of r.copiados) registro.registrar('INFO', 'app', `medio copiado a la biblioteca (${nombre}): ${c.de} -> ${c.a}`);
+      if (guardar) { try { fs.writeFileSync(rutaDiseno(nombre), JSON.stringify(diseno, null, 2) + '\n'); } catch (e) { registro.registrar('AVISO', 'app', 'no pude guardar ' + nombre + ' con sus medios nuevos: ' + e.message); } }
+    }
+  } catch (e) { registro.registrar('AVISO', 'app', 'no pude revisar los medios de ' + nombre + ': ' + e.message); }
+  return diseno;
+}
+
 function leerDiseno(nombre) {
-  return JSON.parse(fs.readFileSync(rutaDiseno(nombre), 'utf8').replace(/^﻿/, ''));
+  return migrarMedios(nombre, JSON.parse(fs.readFileSync(rutaDiseno(nombre), 'utf8').replace(/^﻿/, '')), true);
 }
 
 function listarDisenos() {
@@ -368,6 +384,14 @@ async function arrancarMotor(diseno) {
   motor.on('estado', () => pintarBandeja());
   motor.on('estado', (usb) => { if (usb === 'conectado' && ((config.ajustes.usb || {}).ocultarIcono !== false)) iconoUSB('ocultarIconoUSB'); });
   motor.on('modo', (m) => enviarVentana('modo', m));
+  // medios del diseno que no existen: el motor sigue (en negro) y aqui se avisa
+  motor.on('faltan', (m) => {
+    const l = (m && m.archivos) || [];
+    ultimosFaltan = l;
+    if (l.length) registro.registrar('AVISO', 'motor', 'faltan archivos del diseno: ' + l.join(', '));
+    enviarVentana('faltan', l);
+    if (l.length && (!win || win.isDestroyed())) aviso('Faltan archivos del diseño', 'No encontré ' + l.map((x) => String(x).split(/[\\/]/).pop()).join(', ') + '. Se ve en negro: elige el archivo otra vez en el editor.');
+  });
   motor.on('error', (msg) => { registro.registrar('ERROR', 'motor', msg); enviarVentana('error', msg); });
   motor.on('salida', (code) => { if (windowsApagando || code === 1073807364) { registro.registrar('INFO', 'motor', 'cerrado por Windows (apagado o cierre de sesion)'); return; } if (!reiniciandoMotor && !cerrando) { registro.registrar('ERROR', 'motor', 'se detuvo con codigo ' + code); enviarVentana('error', 'El motor se detuvo (codigo ' + code + ')'); } });
   const info = await motor.iniciar(conAjustes(diseno), { baseDir: MOTOR_DIR, datosDir: DATOS_DIR, previaFps: config.ajustes.previaFps || 15, sim: !!(PRUEBA && PRUEBA.sim) });
@@ -408,6 +432,7 @@ function registrarApi() {
   });
   ipcMain.handle('disenos:guardar', (_e, nombre, diseno) => {
     if (!nombreValido(nombre)) throw new Error('Usa solo letras, números, espacios, - y _ (máximo 60)');
+    migrarMedios(nombre, diseno, false); // por si trae una ruta de afuera (p. ej. un diseno viejo pegado)
     fs.writeFileSync(rutaDiseno(nombre), JSON.stringify(diseno, null, 2) + '\n');
     config.ultimoDiseno = nombre;
     guardarConfig();
@@ -657,7 +682,7 @@ function registrarApi() {
   ipcMain.handle('actualizacion:instalar', () => instalarActualizacion());
   ipcMain.handle('app:abrirRegistro', () => { const r = registro.rutaRegistro(); if (r) shell.showItemInFolder(r); return r; });
   ipcMain.handle('ajustes:inicioWindows', async (_e, activo) => { await ponerInicioWindows(!!activo); return inicioWindows; });
-  ipcMain.handle('app:info', () => ({ version: app.getVersion(), motorDir: MOTOR_DIR, datosDir: DATOS_DIR, lcd: config.lcd, ultimoDiseno: config.ultimoDiseno, estado: ultimoEstado, audio: captura ? captura.estado : null }));
+  ipcMain.handle('app:info', () => ({ version: app.getVersion(), motorDir: MOTOR_DIR, datosDir: DATOS_DIR, lcd: config.lcd, ultimoDiseno: config.ultimoDiseno, estado: ultimoEstado, audio: captura ? captura.estado : null, faltan: ultimosFaltan }));
   // URL file:// de un medio del diseno (para verlo en la app, p. ej. al recortar un video)
   ipcMain.handle('media:url', (_e, ruta) => {
     if (typeof ruta !== 'string' || !ruta) return null;
@@ -671,8 +696,16 @@ function registrarApi() {
     }[tipo] || [];
     const r = await dialog.showOpenDialog(win, { title: 'Elegir archivo', properties: ['openFile'], filters: filtros });
     if (r.canceled || !r.filePaths[0]) return null;
-    // dentro de la carpeta de datos o de la app se guarda relativa (el diseño sigue funcionando si mueves todo)
-    return datos.relativa(r.filePaths[0], BASES);
+    // Se copia a la biblioteca de Zmatrix (datos\media) y el diseño guarda esa copia, relativa: así no se
+    // rompe si borras o mueves el original. Lo que ya está en los datos o en la app no se copia.
+    try {
+      const rel = biblioteca.alaBiblioteca(r.filePaths[0], { datosDir: DATOS_DIR, bases: BASES });
+      registro.registrar('INFO', 'app', 'medio agregado: ' + r.filePaths[0] + ' -> ' + rel);
+      return rel;
+    } catch (e) {
+      registro.registrar('ERROR', 'app', 'no pude copiar ' + r.filePaths[0] + ' a la biblioteca: ' + e.message);
+      throw new Error('No pude copiar el archivo a la carpeta de Zmatrix: ' + e.message);
+    }
   });
 }
 

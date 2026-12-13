@@ -2,7 +2,7 @@
 // Puente seguro: la ventana solo puede usar estas funciones (sin acceso directo a archivos ni USB)
 const { contextBridge, ipcRenderer } = require('electron');
 
-const EVENTOS = ['cuadro', 'estado', 'stats', 'modo', 'error', 'optimizar', 'bandeja:abrir', 'bandeja:lcd', 'audio', 'auto:estado', 'auto:config', 'motor:reiniciado', 'carrusel:estado', 'pantalla:estado', 'actualizacion:estado'];
+const EVENTOS = ['cuadro', 'estado', 'stats', 'modo', 'error', 'faltan', 'optimizar', 'bandeja:abrir', 'bandeja:lcd', 'audio', 'auto:estado', 'auto:config', 'motor:reiniciado', 'carrusel:estado', 'pantalla:estado', 'actualizacion:estado'];
 
 contextBridge.exposeInMainWorld('zm', {
   listarDisenos: () => ipcRenderer.invoke('disenos:listar'),

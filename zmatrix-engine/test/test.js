@@ -1226,3 +1226,65 @@ test('cache de video: si h264_mf no esta o falla, la copia sale en MJPEG y el mo
     assert.ok(!fs.readdirSync(dir).some((f) => f.includes('.tmp.')), 'no quedan copias a medias');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('arranque: el motor no espera a LibreHardwareMonitor (antes la app se rendia: "el servicio no respondio")', async () => {
+  // LHM "abre" pero nunca responde (como sin .NET instalado): antes iniciar() tardaba ~35 s
+  const m = new Motor({ fondo: { tipo: 'color', color: '#000' }, elementos: [], sensores: { origen: 'lhm', lhmUrl: 'http://127.0.0.1:1/data.json',
+    lhm: { modo: 'app', comando: [process.execPath, '-e', 'setTimeout(() => {}, 2500)'] }, fps: { origen: 'driver' } } }, { baseDir: RAIZ, esperaSensoresMs: 300 });
+  const t0 = Date.now();
+  await m.iniciar();
+  const ms = Date.now() - t0;
+  assert.ok(ms < 2000, 'iniciar() debe volver sin esperar a los sensores, tardo ' + ms + ' ms');
+  assert.match(m.sens.nombre, /iniciando/);
+  m.renderJPEG(); // ya dibuja (las metricas salen "--")
+  await m.promesaSensores;
+  assert.doesNotMatch(m.sens.nombre, /iniciando/, 'cuando terminan, se usan los sensores reales');
+  await m.cerrar();
+});
+
+test('LHM: detecta que falta el .NET Desktop Runtime en vez de esperar 20 s en balde', () => {
+  const { faltaDotnet } = require('../lhm');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zm-net-'));
+  try {
+    const exe = path.join(dir, 'LHM', 'LibreHardwareMonitor.exe');
+    fs.mkdirSync(path.dirname(exe), { recursive: true });
+    fs.writeFileSync(exe, '');
+    assert.strictEqual(faltaDotnet(exe, { raices: [path.join(dir, 'dotnet')] }), null, 'sin runtimeconfig (.NET Framework) no falta nada');
+    fs.writeFileSync(path.join(dir, 'LHM', 'LibreHardwareMonitor.runtimeconfig.json'), JSON.stringify({ runtimeOptions: { tfm: 'net10.0', frameworks: [
+      { name: 'Microsoft.NETCore.App', version: '10.0.0' }, { name: 'Microsoft.WindowsDesktop.App', version: '10.0.0' }] } }));
+    const raices = [path.join(dir, 'dotnet')];
+    assert.match(faltaDotnet(exe, { raices }), /\.NET Desktop Runtime 10/, 'nada instalado: se pide el Desktop Runtime (trae los dos)');
+    fs.mkdirSync(path.join(dir, 'dotnet', 'shared', 'Microsoft.NETCore.App', '10.0.1'), { recursive: true });
+    fs.mkdirSync(path.join(dir, 'dotnet', 'shared', 'Microsoft.WindowsDesktop.App', '9.0.5'), { recursive: true });
+    assert.match(faltaDotnet(exe, { raices }), /Desktop Runtime 10/, 'el 9 no sirve para una app de .NET 10');
+    fs.mkdirSync(path.join(dir, 'dotnet', 'shared', 'Microsoft.WindowsDesktop.App', '10.0.2'), { recursive: true });
+    assert.strictEqual(faltaDotnet(exe, { raices }), null);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('medios faltantes: el motor no se cae, dibuja negro y avisa a la app', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zm-falta-'));
+  try {
+    const avisos = [];
+    const d = { fondo: { tipo: 'video', ruta: 'C:/Users/nadie/Downloads/borrado.mp4' }, elementos: [
+      { tipo: 'imagen', ruta: 'media/no-existe.png', x: 240, y: 240 },
+      { tipo: 'forma', forma: 'rect', x: 10, y: 10, ancho: 100, alto: 100, video: 'media/tampoco.mp4' },
+      { tipo: 'texto', texto: 'HOLA', x: 240, y: 240, tam: 40 }] };
+    const m = new Motor(d, { simSensores: true, baseDir: RAIZ, datosDir: dir });
+    m.alFaltarMedio = (l) => avisos.push(l);
+    await m.iniciar(); // antes: "No existe el archivo de fondo" y el servicio no arrancaba
+    assert.deepStrictEqual(m.faltantes, ['C:/Users/nadie/Downloads/borrado.mp4', 'media/no-existe.png', 'media/tampoco.mp4']);
+    assert.strictEqual(avisos.length, 1);
+    const lcd = lcdFalso();
+    await m.ejecutar(lcd, { segundos: 0.4, recargar: false });
+    assert.ok(lcd.frames.length > 0, 'sigue mandando cuadros al LCD');
+    // imagen de fondo que falta: igual
+    await m.setDiseno({ fondo: { tipo: 'imagen', ruta: 'media/borrada.png' }, elementos: [] });
+    assert.deepStrictEqual(m.faltantes, ['media/borrada.png']);
+    // ya no falta nada: la app recibe la lista vacia (quita el aviso)
+    await m.setDiseno({ fondo: { tipo: 'color', color: '#102030' }, elementos: [] });
+    assert.deepStrictEqual(m.faltantes, []);
+    assert.deepStrictEqual(avisos[avisos.length - 1], []);
+    await m.cerrar();
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
