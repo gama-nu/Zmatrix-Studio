@@ -8,7 +8,7 @@
  *   node zmatrix.js sensores --esperar 10         espera 10 s (para cambiar a un juego) y mide sus FPS
  *   node zmatrix.js previa disenos\datos.json     renderiza sin LCD y guarda salida\previa.jpg
  *   node zmatrix.js correr disenos\datos.json     envia el diseno al LCD (Ctrl+C para detener)
- *   node zmatrix.js correr activo                 envia el diseno que elegiste en Zmatrix Studio (disenos\activo.txt)
+ *   node zmatrix.js correr activo                 envia el diseno que elegiste en Zmatrix Studio (activo.txt)
  *   node zmatrix.js optimizar disenos\datos.json  crea la copia 480x480 del video de fondo (menos CPU)
  *
  * Opciones: --seg N (duracion, 0 = sin limite)   --sim (sensores simulados)   --juego (finge un juego abierto)
@@ -22,6 +22,9 @@ const args = process.argv.slice(2);
 const modo = args[0];
 const flag = (n) => args.includes('--' + n);
 const valor = (n, def) => { const i = args.indexOf('--' + n); return i > -1 ? Number(args[i + 1]) : def; };
+// Datos del usuario (disenos, medios, cache): los guarda Zmatrix Studio en %APPDATA%\zmatrix-studio
+const DATOS = process.env.APPDATA ? path.join(process.env.APPDATA, 'zmatrix-studio') : null;
+const datosDir = DATOS && fs.existsSync(path.join(DATOS, 'disenos')) ? DATOS : null;
 const posicionales = args.slice(1).filter((a, i, arr) => !a.startsWith('--') && !(i > 0 && arr[i - 1].startsWith('--') && /^\d/.test(a)));
 
 // Resume que tan parejo fue el ritmo de envio (lo que el ojo percibe como fluidez)
@@ -91,8 +94,9 @@ async function main() {
     const d = JSON.parse(fs.readFileSync(ruta, 'utf8'));
     const f = d.fondo || {};
     if (f.tipo !== 'video' && f.tipo !== 'gif') { console.log('Este diseno no tiene video de fondo: no hay nada que optimizar.'); return; }
-    const base = path.dirname(path.dirname(path.resolve(ruta)));
-    const origen = path.isAbsolute(f.ruta) ? f.ruta : path.join(base, f.ruta);
+    const base = datosDir || __dirname;
+    const enDatos = datosDir && !path.isAbsolute(f.ruta) && fs.existsSync(path.join(datosDir, f.ruta));
+    const origen = path.isAbsolute(f.ruta) ? f.ruta : path.join(enDatos ? datosDir : __dirname, f.ruta);
     const { optimizar } = require('./optimizar');
     const t0 = Date.now();
     const dest = await optimizar(origen, f, base, (p) => process.stdout.write(`\rOptimizando ${path.basename(origen)}: ${Math.round(p * 100)}%   `)).promesa;
@@ -103,16 +107,17 @@ async function main() {
   if (modo === 'previa' || modo === 'correr') {
     let ruta = posicionales[0];
     if (ruta === 'activo') {
-      const f = path.join(__dirname, 'disenos', 'activo.txt');
+      const dir = path.join(datosDir || __dirname, 'disenos');
+      const f = path.join(dir, 'activo.txt');
       const nombre = fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim() : '';
-      ruta = nombre ? path.join(__dirname, 'disenos', nombre + '.json') : '';
-      if (!ruta) { console.error('Todavia no eliges un diseno en Zmatrix Studio (disenos\\activo.txt no existe).'); process.exit(1); }
+      ruta = nombre ? path.join(dir, nombre + '.json') : '';
+      if (!ruta) { console.error('Todavia no eliges un diseno en Zmatrix Studio (activo.txt no existe).'); process.exit(1); }
     }
     if (!ruta || !fs.existsSync(ruta)) {
       console.error('Indica un diseno existente, por ejemplo: node zmatrix.js ' + modo + ' disenos\\datos.json');
       process.exit(1);
     }
-    const motor = new Motor(ruta, { simSensores: flag('sim'), simJuego: flag('juego') });
+    const motor = new Motor(ruta, { baseDir: __dirname, datosDir, simSensores: flag('sim'), simJuego: flag('juego') });
     motor.alCambiarModo = (ahorro) => console.log(ahorro
       ? `\n[modo juego] juego detectado: ahorro a ${motor.modoJuego.fps} fps${motor.modoJuego.pausarAnimaciones !== false ? ', animaciones en pausa' : ''}`
       : '\n[modo normal] sin juego: animacion completa');

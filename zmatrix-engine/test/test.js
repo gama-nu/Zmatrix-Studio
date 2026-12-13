@@ -1156,3 +1156,19 @@ test('disenos incluidos: todos cargan y se dibujan sin errores', async () => {
     } finally { await m.cerrar(); }
   }
 });
+
+test('datosDir: los medios del usuario se buscan primero en sus datos y la cache va ahi', () => {
+  const datos = fs.mkdtempSync(path.join(os.tmpdir(), 'zmdatos-'));
+  const app = fs.mkdtempSync(path.join(os.tmpdir(), 'zmapp-'));
+  fs.mkdirSync(path.join(app, 'media')); fs.mkdirSync(path.join(datos, 'media'));
+  fs.writeFileSync(path.join(app, 'media', 'muestra.png'), 'x');
+  fs.writeFileSync(path.join(datos, 'media', 'mio.png'), 'x');
+  const m = new Motor({ fondo: { tipo: 'color', color: '#000' }, elementos: [] }, { simSensores: true, baseDir: app, datosDir: datos });
+  assert.strictEqual(m.ruta('media/mio.png'), path.join(datos, 'media', 'mio.png'));
+  assert.strictEqual(m.ruta('media/muestra.png'), path.join(app, 'media', 'muestra.png'));
+  assert.strictEqual(m.ruta('media/no-existe.png'), path.join(app, 'media', 'no-existe.png'));
+  const { rutaOptimizada } = require('../optimizar');
+  assert.ok(rutaOptimizada(path.join(datos, 'media', 'mio.png'), {}, m.datosDir).startsWith(path.join(datos, 'cache')));
+  const sin = new Motor({ fondo: { tipo: 'color', color: '#000' }, elementos: [] }, { simSensores: true, baseDir: app });
+  assert.strictEqual(sin.ruta('media/muestra.png'), path.join(app, 'media', 'muestra.png'));
+});

@@ -262,6 +262,8 @@ class Motor {
   /*
    * fuente: ruta a un .json (la consola) o el objeto del diseno en memoria (la app).
    * opc.baseDir: carpeta desde la que se resuelven media/, fuentes/ y herramientas/.
+   * opc.datosDir: carpeta de datos del usuario (%APPDATA%\zmatrix-studio). Una ruta relativa
+   *   (media/x.mp4) se busca primero ahi y luego en baseDir; las copias optimizadas van a datosDir/cache.
    */
   constructor(fuente, opc = {}) {
     if (typeof fuente === 'string') {
@@ -272,6 +274,7 @@ class Motor {
       this.disenoMem = fuente || {};
       this.baseDir = path.resolve(opc.baseDir || process.cwd());
     }
+    this.datosDir = opc.datosDir ? path.resolve(opc.datosDir) : null;
     this.simSensores = !!opc.simSensores;
     this.simJuego = !!opc.simJuego; // pruebas: finge un juego abierto a 144 FPS
     this.lector = null;
@@ -389,7 +392,9 @@ class Motor {
 
   ruta(p) {
     if (typeof p !== 'string' || !p) return path.join(this.baseDir, '__sin_archivo__');
-    return path.isAbsolute(p) ? p : path.resolve(this.baseDir, p);
+    if (path.isAbsolute(p)) return p;
+    if (this.datosDir) { const d = path.resolve(this.datosDir, p); if (fs.existsSync(d)) return d; }
+    return path.resolve(this.baseDir, p);
   }
 
   get animado() {
@@ -545,7 +550,7 @@ class Motor {
       // mostrar por numero de cuadro (exacto). El filtro fps de ffmpeg usa marcas de tiempo y con
       // archivos de tiempos redondeados elige cuadros de forma irregular aun con divisores exactos.
       // Copia ya recortada a 480x480 (la crea la app al guardar): se decodifica con mucha menos CPU
-      const opt = f.optimizar === false ? null : existeOptimizada(ruta, f, this.baseDir);
+      const opt = f.optimizar === false ? null : existeOptimizada(ruta, f, this.datosDir || this.baseDir);
       this.usaOptimizado = !!opt;
       this.lector = opt
         ? new LectorVideo({ ruta: opt, fps: this.fpsFuente ? null : this.fpsObjetivo(), ajuste: 'estirar', recorte: null })

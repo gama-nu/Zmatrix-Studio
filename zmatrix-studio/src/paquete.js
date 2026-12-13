@@ -3,7 +3,7 @@
  * Disenos compartibles: un solo archivo .zmatrix (JSON) con el diseno y sus imagenes/videos dentro.
  *   { formato: 'zmatrix-diseno', version: 1, nombre, diseno, medios: { m1: { nombre, datos(base64) } } }
  * En el diseno, cada ruta a un medio se cambia por "zmatrix-medio:m1". Al importar, los medios se
- * guardan en zmatrix-engine/medios/importados/ y las rutas se ajustan.
+ * guardan en la carpeta de datos (%APPDATA%\zmatrix-studio\medios\importados) y las rutas se ajustan.
  * Las fuentes no viajan (las de Windows no se pueden redistribuir; las incluidas ya estan en la app).
  */
 const fs = require('fs');
@@ -32,7 +32,9 @@ function exportar(diseno, nombre, baseDir, destino) {
   const porRuta = new Map();
   let total = 0, faltan = [];
   for (const [obj, k] of rutasDe(d)) {
-    const abs = path.isAbsolute(obj[k]) ? obj[k] : path.join(baseDir, obj[k]);
+    // baseDir: una carpeta o varias (datos del usuario primero, luego la app)
+    const bases = [].concat(baseDir);
+    const abs = path.isAbsolute(obj[k]) ? obj[k] : (bases.map((b) => path.join(b, obj[k])).find((p) => fs.existsSync(p)) || path.join(bases[0], obj[k]));
     if (!fs.existsSync(abs)) { faltan.push(obj[k]); continue; }
     let clave = porRuta.get(abs);
     if (!clave) {

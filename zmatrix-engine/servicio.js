@@ -4,7 +4,7 @@
  * nunca se trabe mientras se dibuja a 24 fps. Se controla con mensajes.
  *
  * App -> servicio  { cmd, ... }
- *   iniciar      { diseno, baseDir, sim, simJuego, previaFps }   arranca motor + LCD
+ *   iniciar      { diseno, baseDir, datosDir, sim, simJuego, previaFps }   arranca motor + LCD
  *   diseno       { diseno }        reemplaza el diseno (moverse en el editor no reinicia el video)
  *   lcd          { activo }        enviar o no al LCD (la vista previa sigue igual)
  *   previa       { activa, fps }   mandar o no cuadros de vista previa a la app
@@ -56,7 +56,7 @@ async function iniciar(m) {
   lcd = new ConexionLCD({ usbLib });
   lcd.on('estado', (usb, motivo) => enviar({ ev: 'estado', usb, motivo }));
   if (m.previaFps) previa.fps = m.previaFps;
-  motor = new Motor(m.diseno || {}, { baseDir: m.baseDir || path.join(__dirname), simSensores: !!m.sim, simJuego: !!m.simJuego });
+  motor = new Motor(m.diseno || {}, { baseDir: m.baseDir || path.join(__dirname), datosDir: m.datosDir || null, simSensores: !!m.sim, simJuego: !!m.simJuego });
   motor.alCambiarModo = (ahorro) => enviar({ ev: 'modo', ahorro });
   await motor.iniciar();
   enviar({ ev: 'listo', version: require('./package.json').version });
@@ -137,7 +137,7 @@ function miniatura(diseno, tam) {
   const trabajo = colaMiniaturas.then(async () => {
     const { Motor } = require('./motor');
     const { createCanvas, loadImage } = require('@napi-rs/canvas');
-    const m = new Motor(diseno, { baseDir: motor.baseDir, simSensores: true });
+    const m = new Motor(diseno, { baseDir: motor.baseDir, datosDir: motor.datosDir, simSensores: true });
     let ult = null;
     try {
       await m.iniciar();

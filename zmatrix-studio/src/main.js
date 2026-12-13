@@ -19,16 +19,28 @@ let optimizarMod = null;
 try { optimizarMod = require('zmatrix-engine/optimizar'); } catch (_) {} // motor 1.0.4 o posterior
 
 const MOTOR_DIR = path.dirname(require.resolve('zmatrix-engine/package.json'));
-const DISENOS_DIR = path.join(MOTOR_DIR, 'disenos');
 const galeria = require('./galeria');
 const procesos = require('./procesos');
-// Orden y grupos de la galeria de Inicio. Empieza con punto: ningun diseno puede llamarse asi
-const GALERIA = path.join(DISENOS_DIR, '.galeria.json');
+const datos = require('./datos');
 const PRUEBA = process.env.ZM_PRUEBA ? JSON.parse(process.env.ZM_PRUEBA) : null; // solo pruebas automaticas
 if (PRUEBA) process.on('uncaughtException', (e) => { console.error('EXCEPCION', e.message); });
 
-if (PRUEBA && PRUEBA.userData) app.setPath('userData', PRUEBA.userData); // pruebas: configuracion limpia
-registro.iniciarRegistro(path.join(app.getPath('userData'), 'registro'));
+// Datos del usuario en %APPDATA%\zmatrix-studio (fijo: no cambia aunque el instalador le ponga otro nombre a la app).
+// Ahi van config, registro, disenos, medios y cache; una actualizacion de la app no los toca (ver datos.js).
+app.setPath('userData', PRUEBA && PRUEBA.userData ? PRUEBA.userData : path.join(app.getPath('appData'), 'zmatrix-studio'));
+const DATOS_DIR = app.getPath('userData');
+const DISENOS_DIR = path.join(DATOS_DIR, 'disenos');
+const DISENOS_APP = path.join(MOTOR_DIR, 'disenos'); // predeterminados que trae la app
+const BASES = [DATOS_DIR, MOTOR_DIR]; // donde se buscan las rutas relativas (media/...): primero los datos
+const rutaMedio = (r) => datos.resolver(r, BASES);
+// Orden y grupos de la galeria de Inicio. Empieza con punto: ningun diseno puede llamarse asi
+const GALERIA = path.join(DISENOS_DIR, '.galeria.json');
+registro.iniciarRegistro(path.join(DATOS_DIR, 'registro'));
+try {
+  // En la copia de desarrollo (sin instalar) los datos estaban en zmatrix-engine: la primera vez se traen todos
+  const r = datos.preparar({ appDisenos: DISENOS_APP, appDir: MOTOR_DIR, datosDir: DATOS_DIR, traerTodo: !app.isPackaged && !PRUEBA });
+  if (r.primeraVez || r.copiados.length) registro.registrar('INFO', 'app', `datos en ${DATOS_DIR}: ${r.primeraVez ? 'primera vez, ' : ''}${r.copiados.length} disenos predeterminados copiados${r.medios ? ', ' + r.medios + ' medios' : ''}`);
+} catch (e) { registro.registrar('ERROR', 'app', 'no pude preparar la carpeta de datos: ' + e.message); }
 
 let win = null;
 let motor = null;
@@ -54,7 +66,7 @@ const config = {
   // cambio automatico de diseno (pantalla Inicio)
   auto: { activo: false, predeterminado: null, reglas: [] },
 };
-const rutaConfig = () => path.join(app.getPath('userData'), 'config.json');
+const rutaConfig = () => path.join(DATOS_DIR, 'config.json');
 const DEF_AJUSTES = JSON.parse(JSON.stringify(config.ajustes));
 const prog = require('./programador');
 
@@ -113,13 +125,13 @@ function optimizarFondo(diseno) {
   if (!optimizarMod) return;
   const f = diseno && diseno.fondo;
   if (!f || (f.tipo !== 'video' && f.tipo !== 'gif') || !f.ruta || f.optimizar === false) return;
-  const origen = path.isAbsolute(f.ruta) ? f.ruta : path.join(MOTOR_DIR, f.ruta);
-  const destino = optimizarMod.rutaOptimizada(origen, f, MOTOR_DIR);
+  const origen = rutaMedio(f.ruta);
+  const destino = optimizarMod.rutaOptimizada(origen, f, DATOS_DIR);
   if (!destino || fs.existsSync(destino)) return;
   if (trabajo && trabajo.clave === destino) return; // ya se esta creando
   if (trabajo) trabajo.cancelar();
   const archivo = path.basename(origen);
-  const t = optimizarMod.optimizar(origen, f, MOTOR_DIR, (p) => enviarVentana('optimizar', { estado: 'trabajando', progreso: p, archivo }));
+  const t = optimizarMod.optimizar(origen, f, DATOS_DIR, (p) => enviarVentana('optimizar', { estado: 'trabajando', progreso: p, archivo }));
   trabajo = { clave: destino, cancelar: t.cancelar };
   enviarVentana('optimizar', { estado: 'trabajando', progreso: 0, archivo });
   t.promesa.then(() => {
@@ -281,7 +293,7 @@ async function crearDiagnostico() {
   ]);
   let txt = `Zmatrix Studio - diagnostico\nCreado: ${new Date().toString()}\n`;
   txt += sec('Versiones', { app: app.getVersion(), motor: versionMotor(), electron: process.versions.electron, chrome: process.versions.chrome, node: process.versions.node });
-  txt += sec('Equipo', { windows: os.release(), version: os.version ? os.version() : '', arquitectura: os.arch(), cpu: (os.cpus()[0] || {}).model, nucleos: os.cpus().length, ramGB: +(os.totalmem() / 2 ** 30).toFixed(1), ramLibreGB: +(os.freemem() / 2 ** 30).toFixed(1), encendidoHoras: +(os.uptime() / 3600).toFixed(1), administrador: admin, modo: process.argv.includes('--bandeja') ? 'bandeja' : 'ventana', carpetaApp: app.getAppPath(), carpetaMotor: MOTOR_DIR });
+  txt += sec('Equipo', { windows: os.release(), version: os.version ? os.version() : '', arquitectura: os.arch(), cpu: (os.cpus()[0] || {}).model, nucleos: os.cpus().length, ramGB: +(os.totalmem() / 2 ** 30).toFixed(1), ramLibreGB: +(os.freemem() / 2 ** 30).toFixed(1), encendidoHoras: +(os.uptime() / 3600).toFixed(1), administrador: admin, modo: process.argv.includes('--bandeja') ? 'bandeja' : 'ventana', carpetaApp: app.getAppPath(), carpetaMotor: MOTOR_DIR, carpetaDatos: DATOS_DIR });
   txt += sec('Pantallas (escala = DPI de Windows: 1 = 100 %, 1.25 = 125 %)', { pantallas, zoomEditor: win && !win.isDestroyed() ? win.webContents.getZoomFactor() : null, ventana: win && !win.isDestroyed() ? win.getBounds() : 'cerrada' });
   txt += sec('LCD', { estado: ultimoEstado, enviarAlLcd: config.lcd, diseno: config.ultimoDiseno, auto: estadoAuto, ultimasEstadisticas: ultimasStats });
   txt += sec('Audio (musica)', captura ? { ...captura.estado, activa: captura.activa } : 'sin iniciar');
@@ -344,7 +356,7 @@ async function arrancarMotor(diseno) {
   motor.on('modo', (m) => enviarVentana('modo', m));
   motor.on('error', (msg) => { registro.registrar('ERROR', 'motor', msg); enviarVentana('error', msg); });
   motor.on('salida', (code) => { if (windowsApagando || code === 1073807364) { registro.registrar('INFO', 'motor', 'cerrado por Windows (apagado o cierre de sesion)'); return; } if (!reiniciandoMotor && !cerrando) { registro.registrar('ERROR', 'motor', 'se detuvo con codigo ' + code); enviarVentana('error', 'El motor se detuvo (codigo ' + code + ')'); } });
-  const info = await motor.iniciar(conAjustes(diseno), { baseDir: MOTOR_DIR, previaFps: config.ajustes.previaFps || 15, sim: !!(PRUEBA && PRUEBA.sim) });
+  const info = await motor.iniciar(conAjustes(diseno), { baseDir: MOTOR_DIR, datosDir: DATOS_DIR, previaFps: config.ajustes.previaFps || 15, sim: !!(PRUEBA && PRUEBA.sim) });
   registro.registrar('INFO', 'motor', 'listo · ' + (info && typeof info === 'object' ? JSON.stringify(info).slice(0, 400) : ''));
   pantallaAntes = ''; // el motor nuevo no sabe del modo noche/apagado: se le vuelve a decir
   setTimeout(revisarPantalla, 500);
@@ -441,7 +453,7 @@ function registrarApi() {
     // rutas de medios relativas al archivo original: si existen ahi y no en el motor, se vuelven absolutas
     const dirOrigen = path.dirname(r.filePaths[0]);
     const arreglar = (rel) => {
-      if (!rel || path.isAbsolute(rel) || fs.existsSync(path.join(MOTOR_DIR, rel))) return rel;
+      if (!rel || path.isAbsolute(rel) || BASES.some((b) => fs.existsSync(path.join(b, rel)))) return rel;
       for (const base of [dirOrigen, path.dirname(dirOrigen)]) { const p = path.join(base, rel); if (fs.existsSync(p)) return p; }
       return rel;
     };
@@ -476,7 +488,7 @@ function registrarApi() {
   ipcMain.on('app:vista', (_e, v) => { vistaActual = v; aplicarAuto(); });
   ipcMain.handle('disenos:miniatura', async (_e, nombre) => {
     if (!nombreValido(nombre) || !fs.existsSync(rutaDiseno(nombre))) return null;
-    const dir = path.join(app.getPath('userData'), 'miniaturas');
+    const dir = path.join(DATOS_DIR, 'miniaturas');
     const mt = Math.round(fs.statSync(rutaDiseno(nombre)).mtimeMs);
     const archivo = path.join(dir, `${nombre}-${mt}.jpg`);
     if (fs.existsSync(archivo)) return 'data:image/jpeg;base64,' + fs.readFileSync(archivo).toString('base64');
@@ -601,7 +613,7 @@ function registrarApi() {
       if (r.canceled || !r.filePath) return null;
       destino = r.filePath;
     }
-    const info = paquete.exportar(leerDiseno(nombre), nombre, MOTOR_DIR, destino);
+    const info = paquete.exportar(leerDiseno(nombre), nombre, BASES, destino);
     registro.registrar('INFO', 'app', 'diseno exportado: ' + destino + ' (' + info.medios + ' archivos)');
     return { ...info, archivo: destino };
   });
@@ -614,7 +626,7 @@ function registrarApi() {
       if (r.canceled || !r.filePaths[0]) return null;
       origen = r.filePaths[0];
     }
-    const { diseno, nombre } = paquete.importar(origen, MOTOR_DIR);
+    const { diseno, nombre } = paquete.importar(origen, DATOS_DIR);
     const n = nombreLibre(nombre);
     fs.writeFileSync(rutaDiseno(n), JSON.stringify(diseno, null, 2));
     registro.registrar('INFO', 'app', 'diseno importado: ' + n);
@@ -627,11 +639,11 @@ function registrarApi() {
   });
   ipcMain.handle('app:abrirRegistro', () => { const r = registro.rutaRegistro(); if (r) shell.showItemInFolder(r); return r; });
   ipcMain.handle('ajustes:inicioWindows', async (_e, activo) => { await ponerInicioWindows(!!activo); return inicioWindows; });
-  ipcMain.handle('app:info', () => ({ version: app.getVersion(), motorDir: MOTOR_DIR, lcd: config.lcd, ultimoDiseno: config.ultimoDiseno, estado: ultimoEstado, audio: captura ? captura.estado : null }));
+  ipcMain.handle('app:info', () => ({ version: app.getVersion(), motorDir: MOTOR_DIR, datosDir: DATOS_DIR, lcd: config.lcd, ultimoDiseno: config.ultimoDiseno, estado: ultimoEstado, audio: captura ? captura.estado : null }));
   // URL file:// de un medio del diseno (para verlo en la app, p. ej. al recortar un video)
   ipcMain.handle('media:url', (_e, ruta) => {
     if (typeof ruta !== 'string' || !ruta) return null;
-    const abs = path.isAbsolute(ruta) ? ruta : path.join(MOTOR_DIR, ruta);
+    const abs = rutaMedio(ruta);
     return fs.existsSync(abs) ? require('url').pathToFileURL(abs).href : null;
   });
   ipcMain.handle('media:elegir', async (_e, tipo) => {
@@ -641,9 +653,8 @@ function registrarApi() {
     }[tipo] || [];
     const r = await dialog.showOpenDialog(win, { title: 'Elegir archivo', properties: ['openFile'], filters: filtros });
     if (r.canceled || !r.filePaths[0]) return null;
-    // dentro de la carpeta del motor se guarda relativa (el diseño sigue funcionando si mueves todo)
-    const rel = path.relative(MOTOR_DIR, r.filePaths[0]);
-    return rel.startsWith('..') || path.isAbsolute(rel) ? r.filePaths[0] : rel.split(path.sep).join('/');
+    // dentro de la carpeta de datos o de la app se guarda relativa (el diseño sigue funcionando si mueves todo)
+    return datos.relativa(r.filePaths[0], BASES);
   });
 }
 
