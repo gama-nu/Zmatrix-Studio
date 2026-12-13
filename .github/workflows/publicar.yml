@@ -13,7 +13,30 @@ permissions:
   contents: write   # crear el release y subir el instalador
 
 jobs:
+  # FFmpeg propio con licencia LGPL (sin partes GPL): se compila en Linux para Windows con mingw-w64.
+  # Se guarda en cache mientras no cambie dev/ffmpeg/compilar.sh (compilarlo tarda unos minutos).
+  ffmpeg:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: dev/ffmpeg/salida/windows
+          key: ffmpeg-windows-${{ hashFiles('dev/ffmpeg/compilar.sh') }}
+      - name: Herramientas de compilación
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: sudo apt-get update && sudo apt-get install -y build-essential nasm pkg-config mingw-w64 libz-mingw-w64-dev
+      - name: Compilar FFmpeg LGPL
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: bash dev/ffmpeg/compilar.sh windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-windows
+          path: dev/ffmpeg/salida/windows
+
   windows:
+    needs: ffmpeg
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -34,8 +57,21 @@ jobs:
         working-directory: zmatrix-engine
         run: npm ci --omit=dev
 
-      # Hueco para el FFmpeg propio (LGPL): cuando exista, compilarlo o traerlo de caché aquí
-      # y copiarlo a donde el motor lo busque (lo prepara el paso de FFmpeg de la publicación).
+      # El motor busca ffmpeg en zmatrix-engine/ffmpeg/ (ver zmatrix-engine/ffmpeg.js); va con su licencia
+      - name: FFmpeg LGPL al motor
+        uses: actions/download-artifact@v4
+        with:
+          name: ffmpeg-windows
+          path: zmatrix-engine/ffmpeg
+
+      - name: Revisar FFmpeg (decodifica y codifica la caché)
+        shell: bash
+        run: |
+          F=zmatrix-engine/ffmpeg/ffmpeg.exe
+          $F -hide_banner -L | grep -q "Lesser General Public" || { echo "FFmpeg no es LGPL"; exit 1; }
+          $F -hide_banner -i zmatrix-engine/media/loop-suave.mp4 -t 1 -an -vf scale=480:480,format=yuvj420p -c:v mjpeg -q:v 3 -f matroska -y prueba.mkv
+          # h264_mf depende de Media Foundation del equipo: aquí solo se informa
+          $F -hide_banner -i zmatrix-engine/media/loop-suave.mp4 -t 1 -an -vf scale=480:480,format=nv12 -c:v h264_mf -b:v 6M -f matroska -y prueba2.mkv || echo "Aviso: h264_mf no funcionó en este equipo (la app usará MJPEG)"
 
       - name: App (dependencias)
         working-directory: zmatrix-studio

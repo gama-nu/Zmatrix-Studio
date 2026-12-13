@@ -9,7 +9,7 @@ const path = require('path');
 const { spawn, spawnSync } = require('child_process');
 const { performance } = require('perf_hooks');
 const { createCanvas, loadImage, GlobalFonts, ImageData } = require('@napi-rs/canvas');
-const ffmpegPath = require('ffmpeg-static');
+const { ffmpeg } = require('./ffmpeg');
 const { Medios, formatearCancion } = require('./medios');
 const { Clima, describirClima, dibujarIconoClima } = require('./clima');
 const { crearSensores, buscarPorNombre } = require('./sensores');
@@ -42,7 +42,7 @@ async function esperarHasta(t, fino = 3) {
 
 // Lee los fps reales de un video o GIF con ffmpeg (null si no se puede saber)
 function fpsDeArchivo(ruta) {
-  const r = spawnSync(ffmpegPath, ['-hide_banner', '-i', ruta], { encoding: 'utf8', timeout: 10000, windowsHide: true });
+  const r = spawnSync(ffmpeg(), ['-hide_banner', '-i', ruta], { encoding: 'utf8', timeout: 10000, windowsHide: true });
   const linea = (r.stderr || '').split('\n').find((l) => /Stream.*Video:/.test(l)) || '';
   const m = linea.match(/([\d.]+) fps/) || linea.match(/([\d.]+) tbr/);
   const v = m ? parseFloat(m[1]) : NaN;
@@ -100,7 +100,7 @@ class LectorVideo {
   iniciar() {
     // -stream_loop -1: repite sin fin (bucle). Admite mp4, mkv, webm, gif, etc.
     const args = ['-hide_banner', '-loglevel', 'error', '-stream_loop', '-1', ...(this.inicio > 0 ? ['-ss', String(this.inicio)] : []), '-i', this.ruta, '-an', '-vf', this.filtro(), '-f', 'rawvideo', '-pix_fmt', 'rgba', 'pipe:1'];
-    this.proc = spawn(ffmpegPath, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }); // sin ventana de consola
+    this.proc = spawn(ffmpeg(), args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }); // sin ventana de consola
     this.vivo = true;
     this.proc.stdout.on('data', (d) => {
       this.trozos.push(d);

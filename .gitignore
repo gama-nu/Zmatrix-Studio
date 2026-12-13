@@ -15,6 +15,11 @@ zmatrix-engine/herramientas/iconousb-modo.txt
 zmatrix-engine/herramientas/iconousb.log
 *.log
 
+# FFmpeg propio (LGPL): se compila con dev/ffmpeg/compilar.sh, no se guarda en git
+zmatrix-engine/ffmpeg/
+dev/ffmpeg/salida/
+dev/ffmpeg/trabajo/
+
 # Herramientas de terceros (se descargan aparte; ver herramientas/LEEME.txt)
 zmatrix-engine/herramientas/LibreHardwareMonitor/
 zmatrix-engine/herramientas/PresentMon*.exe

@@ -50,6 +50,7 @@ extraResources:
       - "!@types/**"
       - "!usb/libusb/**"
       - "!usb/src/**"
+      - "!ffmpeg-static/**"            # GPL y solo para desarrollo: el instalador lleva el FFmpeg LGPL (zmatrix-engine/ffmpeg)
 
 win:
   target:

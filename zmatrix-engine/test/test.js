@@ -1205,3 +1205,24 @@ test('datosDir: los medios del usuario se buscan primero en sus datos y la cache
   const sin = new Motor({ fondo: { tipo: 'color', color: '#000' }, elementos: [] }, { simSensores: true, baseDir: app });
   assert.strictEqual(sin.ruta('media/muestra.png'), path.join(app, 'media', 'muestra.png'));
 });
+
+test('cache de video: si h264_mf no esta o falla, la copia sale en MJPEG y el motor la puede leer', async () => {
+  const { spawnSync } = require('child_process');
+  const ffmpegDev = require('ffmpeg-static');
+  const { optimizar, ordenCodificadores } = require('../optimizar');
+  assert.deepStrictEqual(ordenCodificadores(new Set(['mjpeg', 'h264_mf', 'libx264'])), ['h264_mf', 'libx264', 'mjpeg']);
+  assert.deepStrictEqual(ordenCodificadores(new Set(['mjpeg'])), ['mjpeg']);
+  assert.deepStrictEqual(ordenCodificadores(new Set()), ['mjpeg']);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zm-mjpeg-'));
+  const src = path.join(dir, 'fuente.mp4');
+  spawnSync(ffmpegDev, ['-y', '-f', 'lavfi', '-i', 'testsrc=size=640x360:rate=10:duration=2', '-pix_fmt', 'yuv420p', src]);
+  try {
+    // en Linux h264_mf no existe: falla y se usa el siguiente
+    const destino = await optimizar(src, { tipo: 'video', ruta: src }, dir, () => {}, { codificadores: ['h264_mf', 'mjpeg'] }).promesa;
+    assert.ok(destino.endsWith('.mkv') && fs.existsSync(destino));
+    const r = spawnSync(ffmpegDev, ['-hide_banner', '-i', destino], { encoding: 'utf8' });
+    assert.match(r.stderr, /Video: mjpeg/);
+    assert.match(r.stderr, /480x480/);
+    assert.ok(!fs.readdirSync(dir).some((f) => f.includes('.tmp.')), 'no quedan copias a medias');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
