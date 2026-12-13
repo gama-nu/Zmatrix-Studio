@@ -336,7 +336,38 @@ test('fps: PresentMon mide el juego en primer plano e ignora navegadores y el es
     fs.rmSync(archivoFrente, { force: true });
   }
   await espera(200);
-  await assert.rejects(pm.leer(), /PresentMon/, 'cerrado: deja de dar datos');
+  assert.match((await pm.leer()).fpsEstado, /^error/, 'cerrado: deja de medir y lo dice');
+});
+
+test('fps: sin PresentMon (sin administrador) se respetan las excepciones con el programa del frente', async () => {
+  const { FpsPresentMon } = require('../fps');
+  const { Combinado } = require('../sensores');
+  const pm = new FpsPresentMon({});
+  pm.vivo = false; pm.error = 'Access denied'; pm.frente = 777; pm.frenteExe = 'msedge.exe';
+  const driver = { leer: async () => ({ fps: 60, gpuTemp: 50 }) }; // AMD cuenta el video de YouTube
+  let d = await new Combinado([pm, driver]).leer();
+  assert.strictEqual(d.fps, 0, 'navegador al frente: no hay juego aunque el driver diga 60');
+  assert.match(d.fpsEstado, /^error: Access denied/);
+  pm.frenteExe = 'eldenring.exe';
+  d = await new Combinado([pm, driver]).leer();
+  assert.strictEqual(d.fps, 60, 'un juego al frente: el driver sirve de respaldo');
+  pm.frenteExe = '';
+  assert.strictEqual((await pm.leer()).fps, null, 'sin saber que hay al frente: se deja al driver');
+  pm.vivo = true; pm.filas = 0; pm.frenteExe = 'chrome.exe';
+  assert.strictEqual((await pm.leer()).fps, 0, 'PresentMon vivo pero sin cuadros: igual respeta la excepcion');
+});
+
+test('fps: si PresentMon se cierra solo, se vuelve a abrir', async () => {
+  const { FpsPresentMon } = require('../fps');
+  const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+  const pm = new FpsPresentMon({ comandoPM: [process.execPath, '-e', 'process.exit(1)'], comandoFrente: [process.execPath, '-e', ''], reintentoMs: 50 });
+  try {
+    pm.iniciar();
+    await espera(1500);
+    assert.ok(pm.reintentos >= 3, 'reintentos: ' + pm.reintentos);
+    await espera(1000);
+    assert.strictEqual(pm.reintentos, 5, 'con un limite');
+  } finally { pm.cerrar(); }
 });
 
 test('fps: excepciones del usuario (con o sin .exe, con ruta) y predeterminadas que se quitan', () => {
@@ -364,7 +395,9 @@ test('fps: con PresentMon funcionando, el FPS del driver no se cuela (navegador 
   assert.strictEqual(d.gpuTemp, 50);
   const p = await pm.leer();
   assert.strictEqual(p.fps, 0);
-  pm.filas = 0; // aun no llega ningun cuadro: se deja al driver
+  pm.filas = 0; // aun no llega ningun cuadro, pero el del frente es una excepcion: tampoco hay juego
+  assert.strictEqual((await pm.leer()).fps, 0);
+  pm.porPid.clear(); // aun no llega nada y no se sabe que hay al frente: se deja al driver
   assert.strictEqual((await pm.leer()).fps, null);
 });
 

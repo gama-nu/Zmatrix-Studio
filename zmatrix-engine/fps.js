@@ -54,13 +54,15 @@ const FRENTE_PS = [
   '  [StructLayout(LayoutKind.Sequential)] public struct MONITORINFO { public int cbSize; public RECT rcMonitor; public RECT rcWork; public uint dwFlags; }',
   '}',
   '"@',
-  // por linea: "pid,1" si la ventana del frente cubre todo su monitor (pantalla completa o sin bordes), si no "pid,0"
+  // por linea: "pid,1,nombre" si la ventana del frente cubre todo su monitor (pantalla completa o sin bordes), si no "pid,0,nombre"
+  // (el nombre del programa sirve para respetar las excepciones aunque PresentMon no este midiendo)
   'while ($true) { $p = 0; $h = [ZmFrente]::GetForegroundWindow(); [void][ZmFrente]::GetWindowThreadProcessId($h, [ref]$p);',
   '  $r = New-Object ZmFrente+RECT; [void][ZmFrente]::GetWindowRect($h, [ref]$r);',
   '  $mi = New-Object ZmFrente+MONITORINFO; $mi.cbSize = [Runtime.InteropServices.Marshal]::SizeOf($mi);',
   '  [void][ZmFrente]::GetMonitorInfo([ZmFrente]::MonitorFromWindow($h, 2), [ref]$mi); $m = $mi.rcMonitor;',
   '  $c = [int]($r.L -le $m.L -and $r.T -le $m.T -and $r.R -ge $m.R -and $r.B -ge $m.B -and $m.R -gt $m.L);',
-  '  [Console]::Out.WriteLine("$p,$c"); [Console]::Out.Flush(); Start-Sleep -Milliseconds 500 }',
+  '  if ($p -ne $pa) { $pa = $p; $n = ""; try { $n = (Get-Process -Id $p -ErrorAction Stop).ProcessName } catch {} }',
+  '  [Console]::Out.WriteLine("$p,$c,$n"); [Console]::Out.Flush(); Start-Sleep -Milliseconds 500 }',
 ].join('\n');
 
 // Busca PresentMon*.exe en la carpeta "herramientas" del proyecto
@@ -105,25 +107,50 @@ class FpsPresentMon {
     this.error = '';
     this.vivo = false;
     this.filas = 0; // cuadros recibidos: si ya llegaron, PresentMon funciona y su respuesta manda
+    this.frenteExe = ''; // nombre del .exe en primer plano (del ayudante de PowerShell)
+    this.reintentos = 0;
+    this.reintentoMs = opc.reintentoMs || 20000;
+    this.cerrado = false;
   }
 
   iniciar() {
-    const [exe, ...args] = this.comandoPM;
-    this.pm = spawn(exe, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
-    this.vivo = true;
-    porLineas(this.pm.stdout, (l) => this.fila(l));
-    this.pm.stderr.on('data', (d) => { this.error = (this.error + d.toString()).slice(-2000); });
-    this.pm.on('exit', (c) => { this.vivo = false; if (c && !this.error) this.error = 'PresentMon termino con codigo ' + c; });
-    this.pm.on('error', (e) => { this.vivo = false; this.error = e.message; });
-
+    this.iniciarPM();
     const [exeF, ...argsF] = this.comandoFrente;
     this.ps = spawn(exeF, argsF, { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
     porLineas(this.ps.stdout, (l) => {
-      const [p, c] = l.split(',');
+      const [p, c, ...n] = l.split(',');
       const pid = parseInt(p, 10);
-      if (pid > 0) { this.frente = pid; this.frenteCompleta = c === undefined ? true : c.trim() === '1'; }
+      if (pid > 0) {
+        this.frente = pid;
+        this.frenteCompleta = c === undefined ? true : c.trim() === '1';
+        this.frenteExe = n.length && n.join(',').trim() ? normalizarExe(n.join(',')) : '';
+      }
     });
     this.ps.on('error', () => {});
+  }
+
+  // PresentMon puede morir (suspension, otra sesion ETW, sin permisos): se reintenta unas veces
+  iniciarPM() {
+    const [exe, ...args] = this.comandoPM;
+    const pm = spawn(exe, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    this.pm = pm;
+    this.vivo = true;
+    this.cols = null;
+    porLineas(pm.stdout, (l) => this.fila(l));
+    pm.stderr.on('data', (d) => { this.error = (this.error + d.toString()).slice(-2000); });
+    let terminado = false;
+    const alTerminar = (msg) => {
+      if (terminado) return;
+      terminado = true;
+      this.vivo = false;
+      if (msg && !this.error) this.error = msg;
+      if (this.cerrado || this.reintentos >= 5) return;
+      this.reintentos++;
+      const t = setTimeout(() => { if (!this.cerrado) { this.error = ''; this.iniciarPM(); } }, this.reintentoMs);
+      if (t.unref) t.unref();
+    };
+    pm.on('exit', (c) => alTerminar(c ? 'PresentMon termino con codigo ' + c : 'PresentMon se cerro'));
+    pm.on('error', (e) => { this.error = e.message; alTerminar(e.message); });
   }
 
   fila(l) {
@@ -143,6 +170,7 @@ class FpsPresentMon {
     st.cuadros.push(ms);
     if (st.cuadros.length > 1000) st.cuadros.splice(0, st.cuadros.length - 1000);
     st.ultimo = Date.now();
+    this.ultimaFila = st.ultimo;
   }
 
   // Cuadros por segundo de un proceso (en el ultimo segundo), sin aplicar reglas
@@ -168,24 +196,38 @@ class FpsPresentMon {
     return this.fpsCrudo(pid, ahora);
   }
 
+  // Programa en primer plano: el que reporta PresentMon o, si no lo vio, el del ayudante de PowerShell
+  appFrente() {
+    const st = this.frente && this.porPid.get(this.frente);
+    return st && st.app ? st.app : this.frenteExe;
+  }
+
   async leer() {
-    if (!this.vivo) throw new Error(this.error || 'PresentMon no esta corriendo');
     const ahora = Date.now();
     for (const [pid, st] of this.porPid) if (ahora - st.ultimo > 10000) this.porPid.delete(pid);
     let fps = this.frente ? this.fpsDe(this.frente, ahora) : null;
     const st = this.frente && this.porPid.get(this.frente);
     // Si PresentMon ya esta midiendo, su "no hay juego" es definitivo (0): asi el FPS del driver
     // (que cuenta navegadores, videos y launchers) no se cuela y se respetan las excepciones.
-    if (fps == null && this.frente && this.filas > 0) fps = 0;
+    const midiendo = this.vivo && this.filas > 0;
+    if (fps == null && this.frente && midiendo) fps = 0;
+    // PresentMon caido o sin cuadros (p. ej. Zmatrix sin administrador): queda el FPS del driver de
+    // AMD como respaldo, pero si al frente esta una excepcion (navegador con YouTube...) no hay juego.
+    if (!midiendo) {
+      const app = this.appFrente();
+      fps = app && !this.cuenta(app) ? 0 : null;
+    }
     const fpsProcesos = [];
     for (const [pid, p] of this.porPid) {
       const f = this.fpsCrudo(pid, ahora);
       if (f != null) fpsProcesos.push({ app: p.app, pid, fps: Math.round(f), frente: pid === this.frente, cuenta: this.cuenta(p.app) });
     }
-    return { fps, fpsApp: fps > 0 && st ? st.app : null, fpsProcesos };
+    const fpsEstado = midiendo ? 'ok' : this.vivo ? 'esperando' : 'error: ' + (this.error.trim().split(/\r?\n/).pop() || 'PresentMon no esta corriendo');
+    return { fps, fpsApp: fps > 0 && st ? st.app : null, fpsProcesos, fpsEstado };
   }
 
   cerrar() {
+    this.cerrado = true;
     for (const p of [this.pm, this.ps]) if (p && p.exitCode === null) { try { p.kill(); } catch (_) {} }
     this.vivo = false;
   }

@@ -338,6 +338,8 @@ async function pintarValores() {
   const frente = (d.fpsProcesos || []).find((p) => p.frente);
   f.textContent = d.fps > 0 ? `Ahora: ${Math.round(d.fps)} FPS${d.fpsApp ? ' en ' + d.fpsApp : ''}`
     : frente && !frente.cuenta ? `Ahora: ningún juego (${frente.app} dibuja a ${frente.fps} fps pero es excepción)` : 'Ahora: ningún juego detectado';
+  // PresentMon caido (p. ej. Zmatrix abierto sin administrador): los FPS salen del driver y la lista queda vacia
+  if (d.fpsEstado && d.fpsEstado.startsWith('error')) f.textContent += ' · Aviso: PresentMon no está midiendo (' + d.fpsEstado.slice(7) + '). Abre Zmatrix como administrador para ver los programas en 3D.';
 }
 async function guardar() {
   const b = C.$('btnGuardarAjustes');

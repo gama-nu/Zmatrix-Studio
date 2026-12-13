@@ -588,7 +588,8 @@ class Motor {
     this.fuentes = fuentes;
     this.sens = await crearSensores(this.diseno.sensores, this.simSensores, this.baseDir);
     const leer = async () => {
-      try { Object.assign(this.datos, await this.sens.prov.leer()); } catch (_) {}
+      // fps/fpsApp se borran si ya nadie los da: si no, el ultimo FPS se quedaba pegado (modo juego sin juego)
+      try { Object.assign(this.datos, { fps: null, fpsApp: null }, await this.sens.prov.leer()); } catch (_) {}
       try { this.registrarHistorial(); } catch (_) {}
       try { this.registrarSesion(); } catch (_) {}
       if (this.simJuego) this.datos.fps = 144;
