@@ -39,7 +39,6 @@ extraResources:
       - "!disenos/papelera/**"
       - "!disenos/CPU y GPU.json"
       - "!disenos/pista ice.json"
-      - "!disenos/test.json"
   # electron-builder nunca copia node_modules dentro de extraResources: las dependencias del motor van aparte
   - from: ../zmatrix-engine/node_modules
     to: zmatrix-engine/node_modules

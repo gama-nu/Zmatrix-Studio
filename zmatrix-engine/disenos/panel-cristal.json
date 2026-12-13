@@ -11,20 +11,11 @@
     }
   },
   "fondo": {
-    "tipo": "color",
-    "ajuste": "cover"
+    "tipo": "video",
+    "ajuste": "cover",
+    "ruta": "media/nebulosas.mp4"
   },
   "elementos": [
-    {
-      "tipo": "particulas",
-      "estilo": "constelacion",
-      "cantidad": 45,
-      "colores": [
-        "#C6FF3D",
-        "#3DE8FF"
-      ],
-      "velocidad": 1
-    },
     {
       "tipo": "forma",
       "x": 6,

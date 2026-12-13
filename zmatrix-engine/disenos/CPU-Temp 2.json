@@ -1,0 +1,44 @@
+{
+  "calidad": 100,
+  "fps": "auto",
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "Saira-Bold",
+  "fondo": {
+    "tipo": "video",
+    "color": "#000000",
+    "ruta": "media/loop-suave.mp4"
+  },
+  "modoJuego": {
+    "ahorro": true,
+    "fps": 4
+  },
+  "elementos": [
+    {
+      "tipo": "hora",
+      "formato": "h:mm",
+      "x": 240,
+      "y": 418,
+      "tam": 64,
+      "color": "#ffffff"
+    },
+    {
+      "tipo": "hora",
+      "formato": "ddd DD MMM",
+      "idioma": "es",
+      "x": 240,
+      "y": 466.5,
+      "tam": 39,
+      "color": "#8B919C"
+    },
+    {
+      "tipo": "valor",
+      "metrica": "cpuTemp",
+      "sufijo": "°C",
+      "x": 240,
+      "y": 296.5,
+      "tam": 161,
+      "color": "#ffffff"
+    }
+  ]
+}

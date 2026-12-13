@@ -1,0 +1,86 @@
+{
+  "ultimoDiseno": "panel-cristal-alertas-temp",
+  "lcd": true,
+  "ajustes": {
+    "fps": {
+      "modo": "ventanas",
+      "solo": [],
+      "excluir": [
+        "msedge.exe"
+      ],
+      "permitir": []
+    },
+    "mapa": {},
+    "lhm": {
+      "iniciar": true,
+      "ocultarIcono": true
+    },
+    "usb": {
+      "ocultarIcono": true
+    },
+    "previaFps": 15,
+    "transicion": {
+      "tipo": "disolver",
+      "ms": 1200
+    },
+    "alertas": {
+      "activo": true,
+      "diseno": "alerta-temperatura",
+      "margen": 2,
+      "reglas": [
+        {
+          "metrica": "cpuTemp",
+          "mayorQue": 82,
+          "activo": true
+        },
+        {
+          "metrica": "gpuTemp",
+          "mayorQue": 70,
+          "activo": true
+        }
+      ]
+    },
+    "resumen": {
+      "activo": false,
+      "diseno": "resumen-partida",
+      "segundos": 25
+    },
+    "noche": {
+      "activo": false,
+      "desde": "23:00",
+      "hasta": "07:00",
+      "brillo": 20
+    },
+    "apagado": {
+      "bloqueo": true,
+      "inactivoMin": 10
+    },
+    "clima": null,
+    "colorApp": "#A87BFF"
+  },
+  "carruseles": [
+    {
+      "id": "cmxl6zshg",
+      "nombre": "Carrusel 1",
+      "disenos": [
+        "dream",
+        "fractals",
+        "lines",
+        "nebulosas",
+        "psico",
+        "universe"
+      ],
+      "segundos": 19,
+      "transicion": {
+        "tipo": "zoom",
+        "ms": 700
+      }
+    }
+  ],
+  "auto": {
+    "activo": false,
+    "predeterminado": "CPU-GPU-Music",
+    "reglas": []
+  },
+  "carruselActivo": null
+}

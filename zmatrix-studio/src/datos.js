@@ -47,7 +47,7 @@ function copiarCarpeta(origen, destino, { pisar = false } = {}) {
  *               la galeria, el diseno activo, la papelera y la carpeta media, porque ahi estaban los
  *               datos del usuario antes de este cambio. En la app instalada solo se copian los disenos.
  */
-function preparar({ appDisenos, appDir, datosDir, traerTodo = false }) {
+function preparar({ appDisenos, appDir, datosDir, traerTodo = false, conGaleria = true }) {
   const dir = path.join(datosDir, 'disenos');
   const teniaDisenos = fs.existsSync(dir) && fs.readdirSync(dir).some(esDiseno);
   fs.mkdirSync(dir, { recursive: true });
@@ -67,7 +67,7 @@ function preparar({ appDisenos, appDir, datosDir, traerTodo = false }) {
   }
   if (primeraVez) {
     // el orden de Inicio que trae la app (o el que el usuario ya tenia, en la copia de desarrollo)
-    for (const f of ['.galeria.json', ...(traerTodo ? ['activo.txt'] : [])]) {
+    for (const f of [...(conGaleria ? ['.galeria.json'] : []), ...(traerTodo ? ['activo.txt'] : [])]) {
       const a = path.join(appDisenos, f);
       if (fs.existsSync(a) && !fs.existsSync(path.join(dir, f))) fs.copyFileSync(a, path.join(dir, f));
     }

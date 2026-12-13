@@ -1,0 +1,17 @@
+{
+  "calidad": 100,
+  "fps": "auto",
+  "brillo": 100,
+  "angulo": 0,
+  "fuente": "Saira-Bold",
+  "fondo": {
+    "tipo": "video",
+    "color": "#000000",
+    "ruta": "media/psico.mp4"
+  },
+  "modoJuego": {
+    "ahorro": true,
+    "fps": 4
+  },
+  "elementos": []
+}

@@ -777,10 +777,10 @@ async function correr(win, cfg) {
   // 7f) Cambio automático: regla «Con música» → cambia el diseño sola
   if (cfg.audioArchivo) {
     await js("document.getElementById('tabEditor').click()"); await dormir(500);
-    await js("(() => { const s = document.getElementById('selDiseno'); s.value = 'hora'; s.dispatchEvent(new Event('change')); })()");
+    await js("(() => { const s = document.getElementById('selDiseno'); s.value = 'reloj-minimal'; s.dispatchEvent(new Event('change')); })()");
     await dormir(600);
     if (!(await js("document.getElementById('modal').hidden"))) { await js("document.getElementById('modalSi').click()"); await dormir(800); }
-    ok((await js('window.__zm.nombre')) === 'hora', 'se abre el diseño «hora» (para la prueba del cambio automático)');
+    ok((await js('window.__zm.nombre')) === 'reloj-minimal', 'se abre el diseño «reloj-minimal» (para la prueba del cambio automático)');
     await js("document.getElementById('tabInicio').click()"); await dormir(1200);
     await js("document.getElementById('autoActivo').click()"); await dormir(300);
     await js("[...document.querySelectorAll('#autoCuerpo button')].find(b => b.textContent.includes('Con música')).click()"); await dormir(400);

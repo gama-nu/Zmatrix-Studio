@@ -41,7 +41,7 @@ const GALERIA = path.join(DISENOS_DIR, '.galeria.json');
 registro.iniciarRegistro(path.join(DATOS_DIR, 'registro'));
 try {
   // En la copia de desarrollo (sin instalar) los datos estaban en zmatrix-engine: la primera vez se traen todos
-  const r = datos.preparar({ appDisenos: DISENOS_APP, appDir: MOTOR_DIR, datosDir: DATOS_DIR, traerTodo: !app.isPackaged && !PRUEBA });
+  const r = datos.preparar({ appDisenos: DISENOS_APP, appDir: MOTOR_DIR, datosDir: DATOS_DIR, traerTodo: !app.isPackaged && !PRUEBA, conGaleria: !PRUEBA }); // las pruebas parten sin grupos
   if (r.primeraVez || r.copiados.length) registro.registrar('INFO', 'app', `datos en ${DATOS_DIR}: ${r.primeraVez ? 'primera vez, ' : ''}${r.copiados.length} disenos predeterminados copiados${r.medios ? ', ' + r.medios + ' medios' : ''}`);
 } catch (e) { registro.registrar('ERROR', 'app', 'no pude preparar la carpeta de datos: ' + e.message); }
 
@@ -74,9 +74,17 @@ const rutaConfig = () => path.join(DATOS_DIR, 'config.json');
 const DEF_AJUSTES = JSON.parse(JSON.stringify(config.ajustes));
 const prog = require('./programador');
 
+// Primera vez (sin config.json): se parte de la configuracion que trae la app (src/config-inicial.json:
+// carrusel, alertas, transicion, apagado, color...). No lleva sensores de una placa ni ubicacion del clima.
+function leerConfigArchivo() {
+  try { return JSON.parse(fs.readFileSync(rutaConfig(), 'utf8')); } catch (_) {}
+  if (PRUEBA) return null; // las pruebas automaticas parten de los valores de fabrica
+  try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'config-inicial.json'), 'utf8')); } catch (_) { return null; }
+}
 function leerConfig() {
   try {
-    const c = JSON.parse(fs.readFileSync(rutaConfig(), 'utf8'));
+    const c = leerConfigArchivo();
+    if (!c) return;
     Object.assign(config, c, {
       ajustes: { ...config.ajustes, ...(c.ajustes || {}), fps: { ...config.ajustes.fps, ...((c.ajustes || {}).fps || {}) }, lhm: { ...config.ajustes.lhm, ...((c.ajustes || {}).lhm || {}) } },
       auto: { ...config.auto, ...(c.auto || {}) },

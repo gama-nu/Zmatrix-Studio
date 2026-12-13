@@ -1,0 +1,129 @@
+{
+  "version": 1,
+  "grupos": [
+    {
+      "id": "g1",
+      "nombre": "Metricas",
+      "plegado": false,
+      "disenos": [
+        "panel-cristal",
+        "CPU-GPU-Music",
+        "panel-gris",
+        "grande-cuadrantes",
+        "grande-ambar",
+        "grande-ventiladores",
+        "panel-lista",
+        "graficas-sistema",
+        "grande-claro",
+        "grande-barras",
+        "grande-cpu",
+        "grande-gpu",
+        "grande-temperaturas",
+        "grande-red",
+        "iconos-sistema"
+      ]
+    },
+    {
+      "id": "g3",
+      "nombre": "Reloj",
+      "plegado": false,
+      "disenos": [
+        "anim-matrix",
+        "anim-burbujas",
+        "anim-constelacion",
+        "anim-estrellas",
+        "anim-galaxia",
+        "anim-geometria",
+        "anim-brasas",
+        "anim-hexagonos",
+        "anim-lluvia",
+        "anim-nieve",
+        "anim-ondas",
+        "reloj-oro",
+        "grande-juego",
+        "anim-circuito",
+        "grande-reloj",
+        "reloj-minimal",
+        "analogico-lujo-oro",
+        "reloj-anillos",
+        "analogico-minimal-blanco",
+        "analogico-clasico",
+        "analogico-cronografo-gamer",
+        "analogico-deportivo",
+        "analogico-neon",
+        "clima-analogico"
+      ]
+    },
+    {
+      "id": "g2",
+      "nombre": "Gaming",
+      "plegado": false,
+      "disenos": [
+        "gamer-temps-duelo",
+        "gamer-fps-gigante",
+        "neon-cyber",
+        "gamer-hud",
+        "gamer-velocimetro",
+        "gamer-carmesi",
+        "gamer-arcos-gemelos",
+        "gamer-cuadrantes-neon",
+        "gamer-barras-xl"
+      ]
+    },
+    {
+      "id": "g4",
+      "nombre": "Musica",
+      "plegado": false,
+      "disenos": [
+        "test",
+        "grande-cancion",
+        "musica-ahora",
+        "musica-synthwave",
+        "musica-montanas",
+        "musica-tunel",
+        "musica-fuego",
+        "musica-led",
+        "musica-anillos",
+        "musica-aurora",
+        "musica-barras"
+      ]
+    },
+    {
+      "id": "g5",
+      "nombre": "Avisos y Alertas",
+      "plegado": false,
+      "disenos": [
+        "alerta-temperatura",
+        "resumen-partida"
+      ]
+    },
+    {
+      "id": "g6",
+      "nombre": "Clima",
+      "plegado": false,
+      "disenos": [
+        "clima-hoy",
+        "clima-reloj-grande",
+        "clima-vivo",
+        "clima-tarjeta-cristal"
+      ]
+    },
+    {
+      "id": "g7",
+      "nombre": "Videos",
+      "plegado": false,
+      "disenos": [
+        "universe",
+        "nebulosas",
+        "dream",
+        "lines",
+        "psico",
+        "fractals"
+      ]
+    }
+  ],
+  "sueltos": [
+    "CPU-Temp 1",
+    "CPU-Temp 2"
+  ]
+}
