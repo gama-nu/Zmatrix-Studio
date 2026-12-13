@@ -204,6 +204,9 @@ function pintar() {
       seccionColor(),
       seccion('Acerca de', null,
         C.el('p', { class: 'mono' }, `Zmatrix Studio ${datos.versiones.app} · motor ${datos.versiones.motor}`),
+        C.el('div', { class: 'fila-botones' },
+          C.el('span', { class: 'nota', id: 'ajActualizacion' }, ''),
+          C.el('button', { class: 'control', id: 'btnActualizacion', onclick: botonActualizacion }, 'Buscar actualizaciones')),
         C.el('div', { class: 'fila-botones' }, C.el('button', { class: 'control', onclick: () => window.zm.abrirCarpeta() }, 'Abrir carpeta de diseños')),
         C.el('p', { class: 'nota' }, '¿Algo no funciona? «Crear diagnóstico» guarda un archivo .txt en tu Escritorio con lo necesario para encontrar el problema (versiones, pantallas, audio, LCD, tareas de inicio y el registro). Mándalo tal cual.'),
         C.el('div', { class: 'fila-botones' },
@@ -211,6 +214,36 @@ function pintar() {
           C.el('button', { class: 'control', onclick: () => window.zm.abrirRegistro() }, 'Ver registro')))));
   C.$('ajInicioWin').disabled = !datos.esWindows;
   pintarListaSensores();
+  if (!escuchaActualizacion) { escuchaActualizacion = true; window.zm.on('actualizacion:estado', pintarActualizacion); }
+  window.zm.estadoActualizacion().then(pintarActualizacion).catch(() => {});
+}
+
+/* ---------- actualizaciones (la descarga es automatica; instalar lo decide el usuario) ---------- */
+let escuchaActualizacion = false;
+let faseActualizacion = null;
+function pintarActualizacion(e) {
+  const txt = C.$('ajActualizacion');
+  const btn = C.$('btnActualizacion');
+  if (!e || !txt || !btn) return;
+  faseActualizacion = e.fase;
+  const textos = {
+    desarrollo: ['Copia de desarrollo: las actualizaciones automáticas solo funcionan en la versión instalada.', null],
+    inactivo: ['Zmatrix busca versiones nuevas solo, cada pocas horas.', 'Buscar actualizaciones'],
+    buscando: ['Buscando…', null],
+    'al-dia': [`Estás al día (versión ${e.actual}).`, 'Buscar actualizaciones'],
+    descargando: [`Descargando la versión ${e.version || ''}… ${e.progreso || 0} %`, null],
+    lista: [`La versión ${e.version} está lista. Al instalarla, Zmatrix se cierra un momento y vuelve a abrirse. Tus diseños no se tocan.`, 'Instalar y reiniciar'],
+    error: ['No pude buscar actualizaciones (¿sin internet?). Lo intento de nuevo más tarde.', 'Reintentar'],
+  }[e.fase] || ['', null];
+  txt.textContent = textos[0];
+  btn.hidden = !textos[1];
+  if (textos[1]) btn.textContent = textos[1];
+  btn.className = e.fase === 'lista' ? 'principal' : 'control';
+}
+async function botonActualizacion() {
+  if (faseActualizacion === 'lista') { await window.zm.instalarActualizacion(); return; }
+  pintarActualizacion({ fase: 'buscando' });
+  pintarActualizacion(await window.zm.buscarActualizacion());
 }
 async function crearDiagnostico() {
   const b = C.$('btnDiagnostico');

@@ -19,6 +19,9 @@ const { execFile } = require('child_process');
 const TAREA = 'Zmatrix USB';
 const SCRIPT = path.join(__dirname, 'herramientas', 'iconousb.ps1');
 const BANDEJA = path.join(__dirname, 'herramientas', 'refrescar-bandeja.ps1');
+// Estado (modo, valores originales, log) en %ProgramData%\Zmatrix: fuera de la carpeta de la app, que una
+// actualizacion reemplaza, y legible por la tarea (SYSTEM) y por Zmatrix (administrador)
+const ESTADO_DIR = path.join(process.env.ProgramData || path.join(__dirname, 'herramientas'), 'Zmatrix');
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 function xmlTarea() {
@@ -64,7 +67,8 @@ async function asegurarTarea() {
 
 async function correr(modo) {
   if (process.platform !== 'win32' || !fs.existsSync(SCRIPT)) return { ok: false, motivo: 'no-windows' };
-  fs.writeFileSync(path.join(path.dirname(SCRIPT), 'iconousb-modo.txt'), modo);
+  fs.mkdirSync(ESTADO_DIR, { recursive: true });
+  fs.writeFileSync(path.join(ESTADO_DIR, 'iconousb-modo.txt'), modo);
   if (!(await asegurarTarea())) return { ok: false, motivo: 'sin-permisos' }; // hace falta Zmatrix como administrador
   const r = await schtasks(['/Run', '/TN', TAREA]);
   return { ok: !r.err, motivo: r.err ? r.salida.trim() : '' };
@@ -88,4 +92,4 @@ function ocultarIconoUSB() {
 }
 function restaurarIconoUSB() { ultimo = 0; return correr('restaurar').catch((e) => ({ ok: false, motivo: e.message })); }
 
-module.exports = { ocultarIconoUSB, restaurarIconoUSB, refrescarBandeja, xmlTarea, TAREA };
+module.exports = { ocultarIconoUSB, restaurarIconoUSB, refrescarBandeja, xmlTarea, TAREA, ESTADO_DIR };

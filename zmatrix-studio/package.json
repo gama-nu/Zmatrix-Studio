@@ -6,12 +6,23 @@
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "test": "node --test \"test/*.test.js\""
-  },
-  "dependencies": {
-    "zmatrix-engine": "file:../zmatrix-engine"
+    "test": "node --test \"test/*.test.js\"",
+    "motor": "npm --prefix ../zmatrix-engine ci --omit=dev",
+    "carpeta": "electron-builder --win --dir",
+    "instalador": "electron-builder --win",
+    "publicar": "electron-builder --win --publish always"
   },
   "devDependencies": {
-    "electron": "^39.0.0"
+    "electron": "^39.0.0",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "author": "GamaNu",
+  "homepage": "https://github.com/GamaNu/zmatrix",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/GamaNu/zmatrix.git"
   }
 }

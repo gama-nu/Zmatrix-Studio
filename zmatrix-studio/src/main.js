@@ -13,12 +13,15 @@ const auto = require('./auto');
 const os = require('os');
 const path = require('path');
 const fs = require('fs');
-const { ClienteMotor } = require('zmatrix-engine/cliente');
 const registro = require('./registro');
+const { motorDir } = require('./rutas');
+// Motor: instalado va en resources\zmatrix-engine; en desarrollo es la carpeta zmatrix-engine del repo
+// (nunca una copia en node_modules, que se quedaba vieja y los arreglos del motor no llegaban).
+const MOTOR_DIR = motorDir(app);
+const motorMod = (m) => require(path.join(MOTOR_DIR, m));
+const { ClienteMotor } = motorMod('cliente');
 let optimizarMod = null;
-try { optimizarMod = require('zmatrix-engine/optimizar'); } catch (_) {} // motor 1.0.4 o posterior
-
-const MOTOR_DIR = path.dirname(require.resolve('zmatrix-engine/package.json'));
+try { optimizarMod = motorMod('optimizar'); } catch (_) {} // motor 1.0.4 o posterior
 const galeria = require('./galeria');
 const procesos = require('./procesos');
 const datos = require('./datos');
@@ -49,6 +52,7 @@ let sucio = false; // el editor tiene cambios sin guardar
 let cerrando = false; // saliendo o reiniciando
 let ultimoEstado = null;
 let ultimasStats = null;
+let actualizador = null;
 const config = {
   ultimoDiseno: 'panel-cristal', lcd: true,
   // ajustes globales (pantalla Ajustes): se aplican a todo diseno que llega al motor
@@ -249,7 +253,7 @@ function revisarPantalla() {
   enviarVentana('pantalla:estado', p);
 }
 // Pone un diseno en el LCD (si el editor esta abierto, lo abre el, para que todo quede en sincronia)
-function versionMotor() { try { return require('zmatrix-engine/package.json').version; } catch (_) { return '?'; } }
+function versionMotor() { try { return motorMod('package.json').version; } catch (_) { return '?'; } }
 
 let transicionPendiente = null;
 let pruebaTransicion = 0;
@@ -301,9 +305,11 @@ async function crearDiagnostico() {
   txt += sec('Tarea "Zmatrix" (iniciar con Windows)', tarea);
   txt += sec('Tarea "Zmatrix USB" (icono de USB del LCD)', tareaUsb);
   txt += sec('Dispositivo USB del LCD', dispositivo);
-  txt += sec('iconousb.log', leer(path.join(MOTOR_DIR, 'herramientas', 'iconousb.log')));
+  let estadoUsb = path.join(MOTOR_DIR, 'herramientas');
+  try { estadoUsb = motorMod('iconousb').ESTADO_DIR || estadoUsb; } catch (_) {}
+  txt += sec('iconousb.log', leer(path.join(estadoUsb, 'iconousb.log')));
   let infoLhm = null;
-  try { infoLhm = require('zmatrix-engine/lhm').infoLHM(MOTOR_DIR); } catch (e) { infoLhm = { error: e.message }; }
+  try { infoLhm = motorMod('lhm').infoLHM(MOTOR_DIR); } catch (e) { infoLhm = { error: e.message }; }
   txt += sec('LibreHardwareMonitor (carpeta, version .NET 8 = net8, opciones)', infoLhm);
   txt += sec('Icono de LibreHardwareMonitor en Windows 11 (IsPromoted 0 = escondido; en Windows 10 no existe)', lhm);
   txt += sec('Registro (lo mas reciente al final)', registro.colaRegistro(300 * 1024));
@@ -514,7 +520,7 @@ function registrarApi() {
   });
   ipcMain.handle('ajustes:leer', async () => {
     let vMotor = '?';
-    try { vMotor = require('zmatrix-engine/package.json').version; } catch (_) {}
+    try { vMotor = motorMod('package.json').version; } catch (_) {}
     let fpsPredeterminadas = [];
     try { fpsPredeterminadas = require(path.join(MOTOR_DIR, 'fps.js')).EXCLUIDOS; } catch (_) {}
     return { ajustes: config.ajustes, auto: config.auto, inicioWindows, esWindows, versiones: { app: app.getVersion(), motor: vMotor }, estadoAuto, fpsPredeterminadas };
@@ -637,6 +643,9 @@ function registrarApi() {
     if (!PRUEBA) shell.showItemInFolder(archivo);
     return archivo;
   });
+  ipcMain.handle('actualizacion:estado', () => (actualizador ? actualizador.estado() : { fase: app.isPackaged ? 'inactivo' : 'desarrollo', actual: app.getVersion() }));
+  ipcMain.handle('actualizacion:buscar', () => (actualizador ? actualizador.buscar(true) : null));
+  ipcMain.handle('actualizacion:instalar', () => instalarActualizacion());
   ipcMain.handle('app:abrirRegistro', () => { const r = registro.rutaRegistro(); if (r) shell.showItemInFolder(r); return r; });
   ipcMain.handle('ajustes:inicioWindows', async (_e, activo) => { await ponerInicioWindows(!!activo); return inicioWindows; });
   ipcMain.handle('app:info', () => ({ version: app.getVersion(), motorDir: MOTOR_DIR, datosDir: DATOS_DIR, lcd: config.lcd, ultimoDiseno: config.ultimoDiseno, estado: ultimoEstado, audio: captura ? captura.estado : null }));
@@ -676,7 +685,9 @@ async function leerInicioWindows() {
 const xmlEsc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 function xmlTarea() {
   const usuario = `${process.env.USERDOMAIN || os.hostname()}\\${os.userInfo().username}`;
-  const dir = app.getAppPath();
+  // instalada: el .exe de Zmatrix Studio; desarrollo: electron.exe + la carpeta de la app
+  const dir = app.isPackaged ? path.dirname(process.execPath) : app.getAppPath();
+  const argumentos = app.isPackaged ? '--bandeja' : `"${xmlEsc(dir)}" --bandeja`;
   return `<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo><Description>Zmatrix: pantalla LCD de la MasterLiquid al iniciar sesion (icono en la bandeja)</Description></RegistrationInfo>
@@ -694,7 +705,7 @@ function xmlTarea() {
   </Settings>
   <Actions Context="Author"><Exec>
     <Command>"${xmlEsc(process.execPath)}"</Command>
-    <Arguments>"${xmlEsc(dir)}" --bandeja</Arguments>
+    <Arguments>${argumentos}</Arguments>
     <WorkingDirectory>${xmlEsc(dir)}</WorkingDirectory>
   </Exec></Actions>
 </Task>
@@ -715,13 +726,13 @@ async function ponerInicioWindows(activo, silencioso = false) {
   if (r.err && !silencioso) {
     const permiso = /acceso|access|denied|denegado/i.test(r.salida);
     dialog.showErrorBox('Zmatrix', (activo ? 'No pude activar el inicio con Windows.' : 'No pude quitar el inicio con Windows.') +
-      (permiso ? '\n\nZmatrix debe estar abierto como administrador: ciérralo (Salir) y ábrelo con Zmatrix.vbs.' : '\n\n' + r.salida.trim()));
+      (permiso ? '\n\nZmatrix debe estar abierto como administrador: ciérralo (Salir) y vuelve a abrirlo' + (app.isPackaged ? ' (pedirá permiso).' : ' con Zmatrix.vbs.') : '\n\n' + r.salida.trim()));
   }
   pintarBandeja();
 }
 
 /* ---------- accesos directos (Escritorio y menu Inicio) con el icono de Zmatrix ---------- */
-const ICO = path.join(app.getAppPath(), 'zmatrix.ico');
+const ICO = app.isPackaged ? path.join(process.resourcesPath, 'zmatrix.ico') : path.join(app.getAppPath(), 'zmatrix.ico');
 function crearAccesos() {
   if (!esWindows) return;
   const dir = app.getAppPath();
@@ -737,6 +748,52 @@ function crearAccesos() {
   }
   if (fallas.length) dialog.showErrorBox('Zmatrix', 'No pude crear:\n' + fallas.join('\n'));
   else dialog.showMessageBox({ type: 'info', title: 'Zmatrix', message: 'Listo: «Zmatrix» en el Escritorio, y «Zmatrix» y «Zmatrix Studio» en el menú Inicio.' });
+}
+
+/* ---------- actualizaciones automaticas (ver actualizar.js) ---------- */
+function iniciarActualizador() {
+  if (actualizador || PRUEBA) return;
+  actualizador = require('./actualizar').crearActualizador({
+    app,
+    registrar: registro.registrar,
+    alCambiar: (e) => {
+      enviarVentana('actualizacion:estado', e);
+      pintarBandeja();
+      if (e.fase === 'lista') avisarActualizacion(e.version);
+      if (e.fase === 'al-dia' && actualizador && actualizador.fueManual()) aviso('Zmatrix está al día', `Tienes la versión ${e.actual}, la más reciente.`);
+    },
+    antesDeInstalar: async () => {
+      // si el editor estaba abierto, que vuelva a abrirse despues de actualizar
+      if (win && !win.isDestroyed()) { try { fs.writeFileSync(path.join(app.getPath('temp'), 'zmatrix-abrir-editor.txt'), 'editor'); } catch (_) {} }
+      await cerrarTodo();
+    },
+  });
+  actualizador.iniciar();
+}
+let avisada = null;
+function aviso(titulo, cuerpo) {
+  try { const { Notification } = require('electron'); if (Notification.isSupported()) { const n = new Notification({ title: titulo, body: cuerpo, icon: ICO }); n.on('click', abrirEditor); n.show(); } } catch (_) {}
+}
+function avisarActualizacion(version) {
+  if (avisada === version) return;
+  avisada = version;
+  aviso('Actualización de Zmatrix lista', `La versión ${version} ya se descargó. Instálala desde el icono de la bandeja o en Ajustes.`);
+}
+async function instalarActualizacion() {
+  if (!actualizador) return false;
+  if (win && !win.isDestroyed() && sucio) {
+    const r = dialog.showMessageBoxSync(win, { type: 'question', buttons: ['Actualizar sin guardar', 'Cancelar'], defaultId: 1, cancelId: 1,
+      title: 'Zmatrix', message: `«${nombreVisible()}» tiene cambios sin guardar.` });
+    if (r === 1) return false;
+  }
+  return actualizador.instalar();
+}
+function menuActualizacion() {
+  if (!actualizador) return [];
+  const e = actualizador.estado();
+  if (e.fase === 'lista') return [{ label: `Instalar actualización ${e.version} y reiniciar`, click: instalarActualizacion }];
+  if (e.fase === 'descargando') return [{ label: `Descargando actualización ${e.version || ''} (${e.progreso} %)`, enabled: false }];
+  return [{ label: e.fase === 'buscando' ? 'Buscando actualizaciones…' : 'Buscar actualizaciones', enabled: e.fase !== 'buscando', click: () => actualizador.buscar(true) }];
 }
 
 /* ---------- reiniciar (tras instalar un parche) ---------- */
@@ -781,8 +838,10 @@ function pintarBandeja() {
       click: (it) => { config.auto.activo = it.checked; if (!config.auto.predeterminado) config.auto.predeterminado = config.ultimoDiseno; guardarConfig(); revisarAudio(); aplicarAuto(); enviarVentana('auto:config', config.auto); pintarBandeja(); } },
     { type: 'separator' },
     { label: 'Iniciar con Windows', type: 'checkbox', checked: inicioWindows, enabled: esWindows, click: (it) => ponerInicioWindows(it.checked) },
-    { label: 'Crear accesos directos (Escritorio e Inicio)', enabled: esWindows, click: crearAccesos },
-    { label: 'Reiniciar Zmatrix (tras instalar un parche)', click: reiniciar },
+    // la version instalada ya trae sus accesos (los crea el instalador)
+    ...(app.isPackaged ? [] : [{ label: 'Crear accesos directos (Escritorio e Inicio)', enabled: esWindows, click: crearAccesos }]),
+    ...menuActualizacion(),
+    { label: app.isPackaged ? 'Reiniciar Zmatrix' : 'Reiniciar Zmatrix (tras instalar un parche)', click: reiniciar },
     { label: 'Salir (el LCD vuelve a su logo)', click: salir },
   ]));
 }
@@ -844,7 +903,7 @@ async function abrirEditor() {
   await w.loadFile(path.join(__dirname, 'ui', 'index.html'));
   // version visible en la barra de la ventana (para saber que parches estan instalados)
   let vMotor = '?';
-  try { vMotor = require('zmatrix-engine/package.json').version; } catch (_) {}
+  try { vMotor = motorMod('package.json').version; } catch (_) {}
   w.setTitle(`Zmatrix Studio ${app.getVersion()} · motor ${vMotor}`);
   w.on('page-title-updated', (ev) => ev.preventDefault());
   if (PRUEBA && PRUEBA.guion) require('./prueba').correr(w, PRUEBA).catch((e) => { console.error('PRUEBA FALLO:', e); app.exit(1); });
@@ -876,7 +935,10 @@ async function iniciar() {
   pintarBandeja();
   // la tarea programada arranca siempre en la bandeja; "Zmatrix Studio.vbs" deja esta marca para abrir el editor
   const pidioEditor = leerMarcaEditor();
-  if (!process.argv.includes('--bandeja') || pidioEditor) await abrirEditor();
+  // tras una actualizacion el instalador abre Zmatrix con --updated: vuelve como estaba (marca si el editor estaba abierto)
+  const sinVentana = process.argv.includes('--bandeja') || process.argv.includes('--updated');
+  if (!sinVentana || pidioEditor) await abrirEditor();
+  iniciarActualizador();
   // tareas creadas por versiones anteriores: se actualizan (p. ej. para permitir abrir el editor desde los .vbs)
   if (inicioWindows) ponerInicioWindows(true, true);
   if (PRUEBA && PRUEBA.reiniciar && !process.argv.includes('--reinicio')) setTimeout(reiniciar, 4000); // prueba del reinicio
@@ -886,15 +948,21 @@ async function iniciar() {
 // Al reiniciar, la copia nueva puede llegar antes de que la vieja termine: espera hasta 15 s el turno.
 async function tomarTurno() {
   if (app.requestSingleInstanceLock()) return true;
-  if (!process.argv.includes('--reinicio')) return false;
+  if (!process.argv.includes('--reinicio') && !process.argv.includes('--elevado')) return false;
   for (let i = 0; i < 30; i++) {
     await new Promise((r) => setTimeout(r, 500));
     if (app.requestSingleInstanceLock()) return true;
   }
   return false;
 }
-tomarTurno().then((ok) => {
+tomarTurno().then(async (ok) => {
   if (!ok) { app.quit(); return; }
+  // Instalada: el .exe arranca sin permisos; se reabre como administrador (o con la tarea "Zmatrix")
+  if (app.isPackaged && !PRUEBA && !process.argv.includes('--elevado')) {
+    const args = process.argv.slice(1).filter((a) => a !== '--elevado');
+    const seguir = await require('./elevar').asegurarAdmin({ tarea: TAREA, args, registrar: registro.registrar });
+    if (!seguir) { app.releaseSingleInstanceLock(); app.exit(0); return; }
+  }
   app.on('second-instance', () => { leerMarcaEditor(); if (motor) abrirEditor(); });
   app.whenReady().then(iniciar).catch((e) => {
     dialog.showErrorBox('Zmatrix Studio', 'No pude iniciar: ' + e.message);
@@ -907,7 +975,13 @@ app.on('window-all-closed', () => { if (PRUEBA) salir(); });
 
 async function salir() {
   if (cerrando) return;
+  await cerrarTodo();
+  app.exit(0);
+}
+// Cierra el motor (libera el LCD y el USB), las ventanas y el icono. Lo usan Salir y la actualizacion.
+async function cerrarTodo() {
   cerrando = true;
+  if (actualizador) actualizador.detener();
   if (trabajo) trabajo.cancelar();
   if (captura) captura.detener();
   try { if (motor) await motor.detener(); } catch (_) {} // libera el LCD: vuelve a su logo
@@ -915,6 +989,6 @@ async function salir() {
   if (win && !win.isDestroyed()) win.destroy();
   if (bandeja && !bandeja.isDestroyed()) bandeja.destroy();
   bandeja = null;
-  app.exit(0);
+  for (const w of BrowserWindow.getAllWindows()) { try { w.destroy(); } catch (_) {} } // ventanas ocultas (audio, vigia)
 }
 

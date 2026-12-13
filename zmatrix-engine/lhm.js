@@ -33,10 +33,15 @@ function ocultarVentana(pid) {
   } catch (_) {}
 }
 
+// En herramientas\ de la app o en %ProgramData%\Zmatrix\herramientas (la version instalada reemplaza su
+// carpeta al actualizar; ahi se conserva)
 function buscarLHM(baseDir) {
-  for (const p of [path.join(baseDir, 'herramientas', 'LibreHardwareMonitor', 'LibreHardwareMonitor.exe'),
-    path.join(baseDir, 'herramientas', 'LibreHardwareMonitor.exe')]) {
-    if (fs.existsSync(p)) return p;
+  const bases = [path.join(baseDir, 'herramientas')];
+  if (process.env.ProgramData) bases.push(path.join(process.env.ProgramData, 'Zmatrix', 'herramientas'));
+  for (const b of bases) {
+    for (const p of [path.join(b, 'LibreHardwareMonitor', 'LibreHardwareMonitor.exe'), path.join(b, 'LibreHardwareMonitor.exe')]) {
+      if (fs.existsSync(p)) return p;
+    }
   }
   return null;
 }

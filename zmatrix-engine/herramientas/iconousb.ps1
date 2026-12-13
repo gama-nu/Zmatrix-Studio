@@ -4,9 +4,18 @@
 # reconoce el dispositivo, por eso Zmatrix la aplica en cada conexion.
 # Lo ejecuta la tarea programada "Zmatrix USB" (como SYSTEM: esas claves solo las puede cambiar el sistema):
 # cuando Zmatrix la llama y al encender Windows (antes de que aparezca la bandeja, asi no queda el icono vacio).
-# Modo (archivo iconousb-modo.txt junto a este script): "ocultar" (por defecto) o "restaurar".
+# Modo (archivo iconousb-modo.txt en %ProgramData%\Zmatrix): "ocultar" (por defecto) o "restaurar".
+# El estado (modo, valores originales, log) va en %ProgramData%\Zmatrix y no junto al script: en la version
+# instalada el script esta en Program Files y una actualizacion borraria los valores originales.
 $ErrorActionPreference = 'SilentlyContinue'
-$dir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$script = Split-Path -Parent $MyInvocation.MyCommand.Path
+$dir = Join-Path $env:ProgramData 'Zmatrix'
+if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
+# copia de desarrollo anterior: el estado estaba junto al script
+foreach ($f in 'iconousb-originales.txt', 'iconousb-modo.txt') {
+  $viejo = Join-Path $script $f
+  if ((Test-Path -LiteralPath $viejo) -and -not (Test-Path -LiteralPath (Join-Path $dir $f))) { Copy-Item -LiteralPath $viejo -Destination $dir }
+}
 $modo = (Get-Content -LiteralPath (Join-Path $dir 'iconousb-modo.txt') -TotalCount 1)
 if ($modo) { $modo = $modo.Trim() } else { $modo = 'ocultar' }
 $originales = Join-Path $dir 'iconousb-originales.txt'

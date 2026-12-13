@@ -1,0 +1,83 @@
+# Instalador de Zmatrix Studio para Windows (electron-builder).
+# Compilar: npm run instalador   (en Windows o en GitHub Actions; ver .github/workflows/publicar.yml)
+# NO cambiar appId nunca: Windows lo usa para reconocer la app al actualizar y desinstalar.
+appId: io.github.gamanu.zmatrix
+productName: Zmatrix Studio          # nombre del .exe y del grupo en el Administrador de tareas: «Zmatrix Studio (N)»
+copyright: Copyright © 2026 GamaNu
+directories:
+  output: dist
+  buildResources: build
+
+# Solo la app (src); el motor va aparte, fuera del asar (corre en su propio proceso y lanza ffmpeg y PowerShell)
+files:
+  - package.json
+  - src/**/*
+  - "!src/prueba.js"
+asar: true
+npmRebuild: false                    # @napi-rs/canvas y usb traen binarios listos (N-API): no hay que compilar
+
+extraResources:
+  - from: zmatrix.ico
+    to: zmatrix.ico
+  - from: ../zmatrix-engine
+    to: zmatrix-engine
+    filter:
+      - "**/*"
+      - "!test/**"
+      - "!cache/**"
+      - "!salida/**"
+      - "!**/*.log"
+      - "!*.bat"
+      - "!package-lock.json"
+      # datos que la herramienta del icono USB escribe (ahora van a %ProgramData%\Zmatrix)
+      - "!herramientas/iconousb-*.txt"
+      # herramientas de terceros: no se redistribuyen (por ahora)
+      - "!herramientas/LibreHardwareMonitor/**"
+      - "!herramientas/PresentMon*.exe"
+      # diseños personales y estado local
+      - "!disenos/activo.txt"
+      - "!disenos/papelera/**"
+      - "!disenos/CPU y GPU.json"
+      - "!disenos/pista ice.json"
+      - "!disenos/test.json"
+  # electron-builder nunca copia node_modules dentro de extraResources: las dependencias del motor van aparte
+  - from: ../zmatrix-engine/node_modules
+    to: zmatrix-engine/node_modules
+    filter:
+      - "**/*"
+      - "!**/*.md"
+      - "!**/*.d.ts"
+      - "!@types/**"
+      - "!usb/libusb/**"
+      - "!usb/src/**"
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: zmatrix.ico
+  # sin firma de código (opcional, ver CLAUDE.md): Windows SmartScreen avisa la primera vez
+  signAndEditExecutable: true
+  verifyUpdateCodeSignature: false
+
+nsis:
+  oneClick: false
+  perMachine: true                   # en Program Files para todos los usuarios (Zmatrix corre como administrador)
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Zmatrix Studio
+  installerIcon: zmatrix.ico
+  uninstallerIcon: zmatrix.ico
+  include: build/instalador.nsh
+  language: "3082"                   # español
+  installerLanguages: [es_ES]
+  deleteAppDataOnUninstall: false    # los diseños del usuario se quedan al desinstalar
+  artifactName: "Zmatrix-Studio-Setup-${version}.${ext}"
+
+publish:
+  provider: github
+  owner: GamaNu
+  repo: zmatrix
+  releaseType: draft                 # el release queda en borrador: nadie lo recibe hasta que se publica a mano

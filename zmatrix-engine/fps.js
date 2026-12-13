@@ -65,12 +65,17 @@ const FRENTE_PS = [
   '  [Console]::Out.WriteLine("$p,$c,$n"); [Console]::Out.Flush(); Start-Sleep -Milliseconds 500 }',
 ].join('\n');
 
-// Busca PresentMon*.exe en la carpeta "herramientas" del proyecto
+// Busca PresentMon*.exe en la carpeta "herramientas" del proyecto o en %ProgramData%\Zmatrix\herramientas
+// (en la version instalada la carpeta de la app se reemplaza al actualizar; ahi se conserva)
 function buscarPresentMon(baseDir) {
-  const dir = path.join(baseDir, 'herramientas');
-  if (!fs.existsSync(dir)) return null;
-  const exe = fs.readdirSync(dir).filter((f) => /^presentmon.*\.exe$/i.test(f)).sort().pop();
-  return exe ? path.join(dir, exe) : null;
+  const dirs = [path.join(baseDir, 'herramientas')];
+  if (process.env.ProgramData) dirs.push(path.join(process.env.ProgramData, 'Zmatrix', 'herramientas'));
+  for (const dir of dirs) {
+    if (!fs.existsSync(dir)) continue;
+    const exe = fs.readdirSync(dir).filter((f) => /^presentmon.*\.exe$/i.test(f)).sort().pop();
+    if (exe) return path.join(dir, exe);
+  }
+  return null;
 }
 
 // Lee lineas completas de un stream

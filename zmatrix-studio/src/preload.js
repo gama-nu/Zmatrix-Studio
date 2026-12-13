@@ -2,7 +2,7 @@
 // Puente seguro: la ventana solo puede usar estas funciones (sin acceso directo a archivos ni USB)
 const { contextBridge, ipcRenderer } = require('electron');
 
-const EVENTOS = ['cuadro', 'estado', 'stats', 'modo', 'error', 'optimizar', 'bandeja:abrir', 'bandeja:lcd', 'audio', 'auto:estado', 'auto:config', 'motor:reiniciado', 'carrusel:estado', 'pantalla:estado'];
+const EVENTOS = ['cuadro', 'estado', 'stats', 'modo', 'error', 'optimizar', 'bandeja:abrir', 'bandeja:lcd', 'audio', 'auto:estado', 'auto:config', 'motor:reiniciado', 'carrusel:estado', 'pantalla:estado', 'actualizacion:estado'];
 
 contextBridge.exposeInMainWorld('zm', {
   listarDisenos: () => ipcRenderer.invoke('disenos:listar'),
@@ -37,6 +37,9 @@ contextBridge.exposeInMainWorld('zm', {
   importarPaquete: (ruta) => ipcRenderer.invoke('paquete:importar', ruta),
   urlMedio: (ruta) => ipcRenderer.invoke('media:url', ruta),
   abrirRegistro: () => ipcRenderer.invoke('app:abrirRegistro'),
+  estadoActualizacion: () => ipcRenderer.invoke('actualizacion:estado'),
+  buscarActualizacion: () => ipcRenderer.invoke('actualizacion:buscar'),
+  instalarActualizacion: () => ipcRenderer.invoke('actualizacion:instalar'),
   vista: (v) => ipcRenderer.send('app:vista', v),
   avisarSucio: (v) => ipcRenderer.send('app:sucio', !!v),
   ocultarPrevia: (indice) => ipcRenderer.send('motor:ocultarPrevia', indice),

@@ -1,0 +1,60 @@
+# Compila el instalador de Zmatrix Studio para Windows y lo sube a un release de GitHub en BORRADOR.
+# Se dispara al subir una etiqueta de versión (por ejemplo v0.11.0) o a mano desde la pestaña Actions.
+# El borrador no le llega a nadie: las actualizaciones automáticas solo ven los releases publicados.
+# Para publicar: revisar el borrador en GitHub (Releases) y pulsar «Publish release».
+name: Publicar instalador
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write   # crear el release y subir el instalador
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # La etiqueta debe coincidir con la versión de zmatrix-studio/package.json
+      - name: Revisar versión
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          v=$(node -p "require('./zmatrix-studio/package.json').version")
+          if [ "v$v" != "${GITHUB_REF_NAME}" ]; then echo "La etiqueta ${GITHUB_REF_NAME} no coincide con package.json (v$v)"; exit 1; fi
+
+      - name: Motor (dependencias de producción)
+        working-directory: zmatrix-engine
+        run: npm ci --omit=dev
+
+      # Hueco para el FFmpeg propio (LGPL): cuando exista, compilarlo o traerlo de caché aquí
+      # y copiarlo a donde el motor lo busque (lo prepara el paso de FFmpeg de la publicación).
+
+      - name: App (dependencias)
+        working-directory: zmatrix-studio
+        run: npm ci
+
+      - name: Pruebas de la app
+        working-directory: zmatrix-studio
+        run: npm test
+
+      - name: Compilar y subir al release (borrador)
+        working-directory: zmatrix-studio
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx electron-builder --win --publish always
+
+      - name: Guardar el instalador como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: instalador
+          path: |
+            zmatrix-studio/dist/*.exe
+            zmatrix-studio/dist/latest.yml
