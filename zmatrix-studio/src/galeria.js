@@ -81,4 +81,36 @@ function insertarDespues(orden, original, nuevo) {
   return o;
 }
 
-module.exports = { normalizar, leer, guardar, insertarDespues, limpiarNombreGrupo };
+// Cambiar el nombre de un diseno: queda en el mismo lugar y grupo de la galeria
+function renombrar(orden, viejo, nuevo) {
+  const o = JSON.parse(JSON.stringify(orden));
+  for (const lista of [...o.grupos.map((g) => g.disenos), o.sueltos]) {
+    const i = lista.indexOf(viejo);
+    if (i >= 0) lista[i] = nuevo;
+  }
+  return o;
+}
+
+/*
+ * Todo lo de la configuracion que apunta a un diseno por su nombre: el ultimo usado, el cambio
+ * automatico (normal y reglas), los carruseles y los disenos de alerta y de resumen.
+ * Cambia config en su lugar; devuelve cuantas referencias cambio.
+ */
+function renombrarReferencias(config, viejo, nuevo) {
+  let n = 0;
+  const cambiar = (obj, k) => { if (obj && obj[k] === viejo) { obj[k] = nuevo; n++; } };
+  cambiar(config, 'ultimoDiseno');
+  if (config.auto) {
+    cambiar(config.auto, 'predeterminado');
+    for (const r of config.auto.reglas || []) cambiar(r, 'diseno');
+  }
+  for (const c of config.carruseles || []) {
+    c.disenos = (c.disenos || []).map((d) => (d === viejo ? (n++, nuevo) : d));
+  }
+  const a = config.ajustes || {};
+  cambiar(a.alertas, 'diseno');
+  cambiar(a.resumen, 'diseno');
+  return n;
+}
+
+module.exports = { normalizar, leer, guardar, insertarDespues, limpiarNombreGrupo, renombrar, renombrarReferencias };

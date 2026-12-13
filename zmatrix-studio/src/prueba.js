@@ -93,6 +93,21 @@ async function correr(win, cfg) {
     gal = await js('window.zm.leerGaleria()');
     ok(gal.grupos.length === 0 && gal.sueltos.includes(d1) && gal.sueltos.includes(d2), 'galería: quitar el grupo no borra diseños (pasan a «Sin grupo»)');
     ok((await js('window.zm.listarDisenos()')).length === nDis, 'galería: el archivo de orden no aparece como diseño');
+    // cambiar el nombre de un diseño desde su mosaico (y regresarlo con doble clic en el nombre)
+    const posAntes = (await js('window.zm.leerGaleria()')).sueltos.indexOf(d2);
+    await js(`document.querySelector('.tarjeta-diseno[data-nombre="${d2}"] .tarjeta-acciones button[title="Cambiar nombre"]').click()`); await dormir(300);
+    await js("(() => { const i = document.getElementById('modalInput'); i.value = 'Prueba renombrado'; document.getElementById('modalForm').requestSubmit(); })()"); await dormir(1200);
+    let lista = await js('window.zm.listarDisenos()');
+    gal = await js('window.zm.leerGaleria()');
+    ok(lista.includes('Prueba renombrado') && !lista.includes(d2) && gal.sueltos.indexOf('Prueba renombrado') === posAntes, 'cambiar nombre: el diseño se renombra y queda en su mismo lugar de la galería');
+    ok(await js(`!!document.querySelector('.tarjeta-diseno[data-nombre="Prueba renombrado"]')`), 'cambiar nombre: el mosaico muestra el nombre nuevo');
+    await captura('00c-renombrar.png');
+    await js(`document.querySelector('.tarjeta-diseno[data-nombre="Prueba renombrado"] .tarjeta-nombre').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`); await dormir(300);
+    await js(`(() => { const i = document.getElementById('modalInput'); i.value = ${JSON.stringify(d1)}; document.getElementById('modalForm').requestSubmit(); })()`); await dormir(300);
+    ok((await js("document.getElementById('modalError').textContent")).includes('Ya existe'), 'cambiar nombre: no deja usar el nombre de otro diseño');
+    await js(`(() => { const i = document.getElementById('modalInput'); i.value = ${JSON.stringify(d2)}; document.getElementById('modalForm').requestSubmit(); })()`); await dormir(1200);
+    lista = await js('window.zm.listarDisenos()');
+    ok(lista.includes(d2) && !lista.includes('Prueba renombrado'), 'cambiar nombre: doble clic en el nombre también funciona');
     await js("document.getElementById('aviso').hidden = true"); // que el aviso no tape las pruebas del editor
   }
   await js("document.getElementById('tabEditor').click()"); await dormir(1500);

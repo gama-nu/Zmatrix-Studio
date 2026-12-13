@@ -399,6 +399,27 @@ function registrarApi() {
     try { galeria.guardar(GALERIA, galeria.insertarDespues(galeria.leer(GALERIA, listarDisenos()), origen, nuevo), listarDisenos()); } catch (e) { console.warn('galeria:', e.message); }
     return nuevo;
   });
+  // Cambiar el nombre: el archivo, su lugar en la galeria y todo lo que lo usa (reglas, carruseles, alertas...)
+  ipcMain.handle('disenos:renombrar', (_e, viejo, nuevo) => {
+    nuevo = String(nuevo || '').trim();
+    if (!nombreValido(viejo) || !fs.existsSync(rutaDiseno(viejo))) throw new Error('No existe ese diseño');
+    if (!nombreValido(nuevo)) throw new Error('Usa letras, números, espacios, - y _ (sin acentos).');
+    if (nuevo === viejo) return viejo;
+    const soloMayusculas = nuevo.toLowerCase() === viejo.toLowerCase(); // en Windows es el mismo archivo
+    if (!soloMayusculas && fs.existsSync(rutaDiseno(nuevo))) throw new Error('Ya existe un diseño con ese nombre.');
+    if (soloMayusculas) { const tmp = rutaDiseno(viejo) + '.renombrando'; fs.renameSync(rutaDiseno(viejo), tmp); fs.renameSync(tmp, rutaDiseno(nuevo)); }
+    else fs.renameSync(rutaDiseno(viejo), rutaDiseno(nuevo));
+    try { galeria.guardar(GALERIA, galeria.renombrar(galeria.leer(GALERIA, [...listarDisenos().filter((n) => n !== nuevo), viejo]), viejo, nuevo), listarDisenos()); } catch (e) { console.warn('galeria:', e.message); }
+    const eraActivo = config.ultimoDiseno === viejo;
+    galeria.renombrarReferencias(config, viejo, nuevo);
+    guardarConfig();
+    if (eraActivo) marcarActivo(nuevo);
+    registro.registrar('INFO', 'app', `diseno renombrado: ${viejo} -> ${nuevo}`);
+    enviarVentana('auto:config', config.auto);
+    enviarVentana('carrusel:estado', estadoCarrusel());
+    pintarBandeja();
+    return nuevo;
+  });
   ipcMain.on('app:sucio', (_e, v) => { sucio = !!v; });
   // Borrar no destruye: lo mueve a disenos/papelera (se puede recuperar a mano)
   ipcMain.handle('disenos:borrar', (_e, nombre) => {

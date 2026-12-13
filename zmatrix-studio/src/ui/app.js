@@ -1467,6 +1467,23 @@ async function exportar() {
     if (ruta) aviso('Exportado: ' + ruta + '. Si usa videos o imágenes, cópialos junto con el archivo.');
   } catch (e) { aviso(limpiarError(e), true); }
 }
+// Cambiar el nombre de un diseno (desde Inicio o el menu del editor). Devuelve el nombre nuevo o null.
+async function renombrarDiseno(viejo = E.nombre) {
+  const validar = async (n) => {
+    if (!/^[\w\- ]{1,60}$/.test(n)) return 'Usa letras, números, espacios, - y _ (sin acentos).';
+    if (n.toLowerCase() !== viejo.toLowerCase() && (await window.zm.existeDiseno(n))) return 'Ya existe un diseño con ese nombre.';
+    return null;
+  };
+  const nombre = await preguntar(`Nuevo nombre para «${viejo}»`, viejo, validar, { si: 'Cambiar nombre' });
+  if (!nombre || nombre === viejo) return null;
+  try {
+    const nuevo = await window.zm.renombrarDiseno(viejo, nombre);
+    if (E.nombre === viejo) { E.nombre = nuevo; pintarInspector(); }
+    await cargarLista(E.nombre);
+    aviso(`«${viejo}» ahora se llama «${nuevo}»`);
+    return nuevo;
+  } catch (e) { aviso(limpiarError(e), true); return null; }
+}
 async function borrarDiseno() {
   const ok = await confirmar(`¿Borrar el diseño «${E.nombre}»? Se mueve a disenos\\papelera, de donde puedes recuperarlo.`, 'Borrar', true);
   if (!ok) return;
@@ -1485,7 +1502,7 @@ function menuDisenos() {
   btn.onclick = (ev) => { ev.stopPropagation(); menu.hidden = !menu.hidden; btn.setAttribute('aria-expanded', String(!menu.hidden)); if (!menu.hidden) menu.querySelector('button').focus(); };
   document.addEventListener('click', (ev) => { if (!menu.hidden && !menu.contains(ev.target)) cerrar(); });
   menu.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { cerrar(); btn.focus(); ev.stopPropagation(); } });
-  const acciones = { nuevo: nuevoDiseno, cargar: cargarDesdeArchivo, guardarComo, exportar, carpeta: () => window.zm.abrirCarpeta(), borrar: borrarDiseno };
+  const acciones = { nuevo: nuevoDiseno, cargar: cargarDesdeArchivo, guardarComo, renombrar: () => renombrarDiseno(), exportar, carpeta: () => window.zm.abrirCarpeta(), borrar: borrarDiseno };
   for (const b of menu.querySelectorAll('button')) b.onclick = () => { cerrar(); acciones[b.dataset.accion](); };
 }
 
@@ -1711,7 +1728,7 @@ async function iniciar() {
     await abrir(nombre);
   });
   zm.on('motor:reiniciado', () => { pedirLimites(); });
-  const ctx = { E, el, $, aviso, abrir, cargarLista, descartarCambios, confirmar, preguntar, nuevoDiseno, mostrarVista, marcarSucio, limpiarError, textoEstado, METRICAS, vista: () => E.vista };
+  const ctx = { E, el, $, aviso, abrir, cargarLista, descartarCambios, confirmar, preguntar, renombrarDiseno, nuevoDiseno, mostrarVista, marcarSucio, limpiarError, textoEstado, METRICAS, vista: () => E.vista };
   iniciarInicio(ctx);
   iniciarAjustes(ctx);
   iniciarAyuda(ctx);

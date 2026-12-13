@@ -44,3 +44,22 @@ test('galeria: duplicar deja la copia junto al original, en su grupo', () => {
   assert.deepStrictEqual(d.grupos[0].disenos, ['a', 'a copia', 'b']);
   assert.deepStrictEqual(d.sueltos, ['c']);
 });
+
+test('galeria: cambiar el nombre deja el diseno en su lugar y actualiza reglas, carruseles y alertas', () => {
+  const g = require('../src/galeria');
+  const o = g.renombrar({ version: 1, grupos: [{ id: 'g1', nombre: 'Relojes', plegado: false, disenos: ['a', 'viejo', 'b'] }], sueltos: ['c'] }, 'viejo', 'nuevo');
+  assert.deepStrictEqual(o.grupos[0].disenos, ['a', 'nuevo', 'b']);
+  const config = {
+    ultimoDiseno: 'viejo',
+    auto: { predeterminado: 'viejo', reglas: [{ regla: 'juego', diseno: 'viejo' }, { regla: 'musica', diseno: 'otro' }] },
+    carruseles: [{ id: 'c1', disenos: ['x', 'viejo', 'viejo'] }],
+    ajustes: { alertas: { diseno: 'viejo' }, resumen: { diseno: 'otro' } },
+  };
+  assert.strictEqual(g.renombrarReferencias(config, 'viejo', 'nuevo'), 6);
+  assert.strictEqual(config.ultimoDiseno, 'nuevo');
+  assert.strictEqual(config.auto.predeterminado, 'nuevo');
+  assert.deepStrictEqual(config.auto.reglas.map((r) => r.diseno), ['nuevo', 'otro']);
+  assert.deepStrictEqual(config.carruseles[0].disenos, ['x', 'nuevo', 'nuevo']);
+  assert.strictEqual(config.ajustes.alertas.diseno, 'nuevo');
+  assert.strictEqual(config.ajustes.resumen.diseno, 'otro');
+});

@@ -271,10 +271,11 @@ function tarjetaDiseno(n) {
       // acciones sobre la miniatura (aparecen al pasar el raton o con el teclado)
       C.el('div', { class: 'tarjeta-acciones' },
         C.el('button', { class: 'icono', title: 'Editar', 'aria-label': 'Editar ' + n, onclick: () => editar(n) }, '✎'),
+        C.el('button', { class: 'icono', title: 'Cambiar nombre', 'aria-label': 'Cambiar nombre de ' + n, onclick: () => renombrar(n) }, 'Aa'),
         C.el('button', { class: 'icono', title: 'Duplicar', 'aria-label': 'Duplicar ' + n, onclick: () => duplicar(n) }, '⧉'),
         C.el('button', { class: 'icono', title: 'Exportar (para compartir, con sus imágenes y videos)', 'aria-label': 'Exportar ' + n, onclick: () => exportar(n) }, '⇪'),
         C.el('button', { class: 'icono peligro', title: 'Borrar', 'aria-label': 'Borrar ' + n, onclick: () => borrar(n) }, '✕'))),
-    C.el('div', { class: 'tarjeta-pie' }, C.el('span', { class: 'tarjeta-nombre', title: n }, n)));
+    C.el('div', { class: 'tarjeta-pie' }, C.el('span', { class: 'tarjeta-nombre', title: n + ' (doble clic para cambiar el nombre)', ondblclick: () => renombrar(n) }, n)));
   t.ondragstart = (ev) => {
     arrastre = { tipo: 'diseno', nombre: n };
     ev.dataTransfer.effectAllowed = 'move';
@@ -545,6 +546,12 @@ async function editar(n) {
     await C.abrir(n, { manual: true });
   }
   C.mostrarVista('editor');
+}
+async function renombrar(n) {
+  const nuevo = await C.renombrarDiseno(n);
+  if (!nuevo) return;
+  if (miniaturas.has(n)) { miniaturas.set(nuevo, miniaturas.get(n)); miniaturas.delete(n); }
+  await mostrarInicio();
 }
 async function duplicar(n) {
   const nuevo = await window.zm.copiarDiseno(n);

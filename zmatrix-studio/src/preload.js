@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('zm', {
   optimizar: (diseno) => ipcRenderer.invoke('motor:optimizar', diseno),
   sprite: (indice) => ipcRenderer.invoke('motor:sprite', indice),
   copiarDiseno: (nombre) => ipcRenderer.invoke('disenos:copiar', nombre),
+  renombrarDiseno: (viejo, nuevo) => ipcRenderer.invoke('disenos:renombrar', viejo, nuevo),
   iconos: () => ipcRenderer.invoke('motor:iconos'),
   miniatura: (nombre) => ipcRenderer.invoke('disenos:miniatura', nombre),
   leerGaleria: () => ipcRenderer.invoke('galeria:leer'),
