@@ -95,6 +95,16 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npx electron-builder --win --publish always
 
+      # La app instalada busca LibreHardwareMonitor.exe y PresentMon justo en estas rutas
+      - name: Revisar herramientas dentro del paquete
+        shell: pwsh
+        run: |
+          $h = 'zmatrix-studio/dist/win-unpacked/resources/zmatrix-engine/herramientas'
+          foreach ($f in 'LibreHardwareMonitor/LibreHardwareMonitor.exe', 'LibreHardwareMonitor/LibreHardwareMonitorLib.dll', 'PresentMon-2.6.1-x64.exe', 'instalar-pawnio.ps1') {
+            if (-not (Test-Path "$h/$f")) { throw "Falta $f en el paquete" }
+          }
+          "Herramientas en su lugar"
+
       - name: Guardar el instalador como artefacto
         uses: actions/upload-artifact@v4
         with:

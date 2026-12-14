@@ -34,15 +34,13 @@ if (-not ((Test-Path $zip) -and ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLo
 $tmpDir = Join-Path $env:TEMP 'zm-lhm-oficial'
 if (Test-Path $tmpDir) { Remove-Item $tmpDir -Recurse -Force }
 Expand-Archive $zip $tmpDir
-$cambios = 0
-Get-ChildItem $tmpDir -Recurse -File | ForEach-Object {
-  $rel = $_.FullName.Substring($tmpDir.Length + 1)
-  $dst = Join-Path $lhm $rel
-  if (-not (Test-Path $dst) -or (Get-FileHash $dst).Hash -ne (Get-FileHash $_.FullName).Hash) {
-    New-Item -ItemType Directory -Force (Split-Path $dst) | Out-Null
-    Copy-Item $_.FullName $dst -Force
-    $cambios++
-  }
-}
+# robocopy copia el arbol tal cual (no depende de como se escriba la ruta de TEMP: en GitHub Actions viene
+# en formato corto RUNNER~1 y calcular rutas relativas a mano dejaba los archivos en una subcarpeta)
+robocopy $tmpDir $lhm /E /NJH /NJS /NP /NFL /NDL | Out-Null
+if ($LASTEXITCODE -ge 8) { throw "robocopy fallo copiando LibreHardwareMonitor (codigo $LASTEXITCODE)" }
 Remove-Item $tmpDir -Recurse -Force
-"LibreHardwareMonitor 0.9.6 listo en $lhm ($cambios archivos copiados)"
+foreach ($f in 'LibreHardwareMonitor.exe', 'LibreHardwareMonitorLib.dll', 'LibreHardwareMonitor.runtimeconfig.json') {
+  if (-not (Test-Path (Join-Path $lhm $f))) { throw "Falta $f en $lhm" }
+}
+"LibreHardwareMonitor 0.9.6 listo en $lhm"
+exit 0
