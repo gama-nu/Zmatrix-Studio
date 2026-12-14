@@ -11,10 +11,11 @@ Herramientas externas que usa el motor de Zmatrix (van dentro del instalador):
    https://github.com/GameTechDev/PresentMon  -  licencia MIT, Copyright (C) Intel Corporation
    Archivo: herramientas\PresentMon-2.6.1-x64.exe
 
-3) PawnIO 2.1.0 (driver firmado por namazso, https://pawnio.eu) - NO va dentro de Zmatrix: el instalador lo baja
-   de su release oficial (github.com/namazso/PawnIO.Setup) y lo instala si falta (instalar-pawnio.ps1).
+3) PawnIO 2.1.0 (driver firmado por namazso, https://pawnio.eu): instalador oficial sin cambios en
+   herramientas\PawnIO_setup.exe (github.com/namazso/PawnIO.Setup; "This installer can be redistributed
+   unmodified"). El setup de Zmatrix lo instala si falta (instalar-pawnio.ps1).
    Es del sistema: desinstalar Zmatrix no lo quita.
 
 Textos de las licencias: herramientas\licencias\
-Para desarrollo: dev\herramientas\descargar.ps1 baja 1) y 2) con su huella SHA-256 (npm run instalador lo corre solo).
+Para desarrollo: dev\herramientas\descargar.ps1 baja 1), 2) y 3) con su huella SHA-256 (npm run instalador lo corre solo).
 Todos necesitan que Zmatrix se ejecute como administrador.

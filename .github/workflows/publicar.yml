@@ -84,7 +84,7 @@ jobs:
         shell: pwsh
         run: powershell -NoProfile -ExecutionPolicy Bypass -File dev/dotnet/descargar.ps1
 
-      # LibreHardwareMonitor 0.9.6 y PresentMon 2.6.1: van dentro del setup (releases oficiales, huella SHA-256 fija)
+      # LibreHardwareMonitor 0.9.6, PresentMon 2.6.1 y PawnIO_setup 2.1.0: van dentro del setup (releases oficiales, huella SHA-256 fija)
       - name: LibreHardwareMonitor y PresentMon
         shell: pwsh
         run: powershell -NoProfile -ExecutionPolicy Bypass -File dev/herramientas/descargar.ps1
@@ -100,7 +100,7 @@ jobs:
         shell: pwsh
         run: |
           $h = 'zmatrix-studio/dist/win-unpacked/resources/zmatrix-engine/herramientas'
-          foreach ($f in 'LibreHardwareMonitor/LibreHardwareMonitor.exe', 'LibreHardwareMonitor/LibreHardwareMonitorLib.dll', 'PresentMon-2.6.1-x64.exe', 'instalar-pawnio.ps1') {
+          foreach ($f in 'LibreHardwareMonitor/LibreHardwareMonitor.exe', 'LibreHardwareMonitor/LibreHardwareMonitorLib.dll', 'PresentMon-2.6.1-x64.exe', 'PawnIO_setup.exe', 'instalar-pawnio.ps1') {
             if (-not (Test-Path "$h/$f")) { throw "Falta $f en el paquete" }
           }
           "Herramientas en su lugar"

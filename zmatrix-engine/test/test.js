@@ -707,6 +707,31 @@ test('LibreHardwareMonitor: ajusta su .config sin borrar opciones y se inicia so
   }
 });
 
+test('LHM: si no responde al arrancar se reintenta solo, sin reiniciar Zmatrix (PawnIO recien instalado)', async () => {
+  const { crearSensores } = require('../sensores');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zm-reint-'));
+  const marca = path.join(dir, 'ya-fallo');
+  const puerto = 20000 + Math.floor(Math.random() * 20000);
+  const url = `http://127.0.0.1:${puerto}/data.json`;
+  // la primera vez "LHM" se cierra sin responder; la segunda arranca bien
+  const guion = `const fs=require('fs');if(!fs.existsSync(${JSON.stringify(marca)})){fs.writeFileSync(${JSON.stringify(marca)},'1');process.exit(1)}process.argv[2]=${JSON.stringify(String(puerto))};require(${JSON.stringify(path.join(__dirname, 'falsos', 'lhm-falso.js'))})`;
+  const w = console.warn; console.warn = () => {};
+  let s;
+  try {
+    s = await crearSensores({ origen: 'auto', lhmUrl: url, lhm: { modo: 'app', comando: [process.execPath, '-e', guion], reintentoMs: 500 }, fps: { origen: 'driver' } }, false, dir);
+  } finally { console.warn = w; }
+  try {
+    assert.match(s.nombre, /se reintenta/);
+    assert.strictEqual((await s.prov.leer()).cpuTemp ?? null, null, 'al principio sin temperaturas');
+    let t = null;
+    for (let i = 0; i < 40 && t == null; i++) { await new Promise((r) => setTimeout(r, 250)); t = (await s.prov.leer()).cpuTemp; }
+    assert.strictEqual(t, 61, 'cuando LHM responde, sus temperaturas entran solas');
+  } finally {
+    s.prov.cerrar();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('musica: los 4 estilos dibujan, reaccionan al audio, miden su caja y la metrica cae a 0 sin audio', async () => {
   const { Motor } = require('../motor');
   const audio = () => ({ bandas: Array.from({ length: 64 }, (_, k) => (k < 8 ? 0.9 : 0.3)), onda: Array.from({ length: 256 }, (_, k) => Math.sin(k / 8)), nivel: 0.7, silencio: false });

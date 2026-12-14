@@ -194,6 +194,40 @@ async function listarLHM(url = 'http://localhost:8085/data.json') {
   return hojas.map((h) => `${nombreCompleto(h)} = ${h.valor}`);
 }
 
+/*
+ * LHM no respondio al arrancar (por ejemplo: recien instalado, el driver PawnIO todavia no estaba o LHM
+ * esperaba una respuesta en pantalla). En vez de quedarse sin temperaturas hasta reiniciar Zmatrix, se
+ * vuelve a intentar abrirlo en segundo plano cada "cadaMs"; cuando responde, sus datos entran solos.
+ */
+class SensoresLHMReintento {
+  constructor({ url, mapa, abrir, cadaMs = 30000 }) {
+    this.url = url; this.mapa = mapa; this.abrir = abrir; this.cadaMs = cadaMs;
+    this.prov = null; this.proc = null; this.cerrado = false; this.ocupado = false;
+    this.timer = setInterval(() => this.intentar(), cadaMs);
+    if (this.timer.unref) this.timer.unref();
+  }
+  async intentar() {
+    if (this.prov || this.ocupado || this.cerrado) return;
+    this.ocupado = true;
+    try {
+      const r = await this.abrir();
+      if (this.cerrado) { if (r.proc) try { r.proc.kill(); } catch (_) {} return; }
+      if (r.estado === 'iniciado' || r.estado === 'ya-corria') {
+        this.proc = r.proc || null;
+        this.prov = new SensoresLHM(this.url, this.mapa);
+        clearInterval(this.timer);
+        console.log('LibreHardwareMonitor ya responde (' + (r.estado === 'iniciado' ? 'abierto por Zmatrix' : 'ya estaba abierto') + '): temperaturas activas');
+      }
+    } catch (_) {
+    } finally { this.ocupado = false; }
+  }
+  async leer() { return this.prov ? this.prov.leer() : {}; }
+  cerrar() {
+    this.cerrado = true; clearInterval(this.timer);
+    if (this.proc) try { this.proc.kill(); } catch (_) {}
+  }
+}
+
 /* Combina proveedores: el primero que da un valor no nulo gana */
 class Combinado {
   constructor(lista) { this.lista = lista; }
@@ -254,10 +288,12 @@ async function crearSensoresBase(cfg, forzarSim) {
       } else if (d.estado === 'error') console.warn('Aviso: no pude leer los sensores sin abrir LibreHardwareMonitor (' + d.mensaje + '). Abro la app como antes.');
     }
   }
+  let fallaLHM = false;
+  const abrirLHM = () => require('./lhm').asegurarLHM({ baseDir: cfg.baseDir || process.cwd(), url, comando: lcfg.comando, oculto: lcfg.ocultarIcono !== false });
   if (lcfg.iniciar !== false && (origen === 'auto' || origen === 'lhm')) {
-    const { asegurarLHM } = require('./lhm');
     // sin icono (opcion "ocultarIcono"): LHM arranca sin icono en la bandeja y con la ventana oculta
-    const r = await asegurarLHM({ baseDir: cfg.baseDir || process.cwd(), url, comando: (cfg.lhm || {}).comando, oculto: (cfg.lhm || {}).ocultarIcono !== false });
+    const r = await abrirLHM();
+    fallaLHM = r.estado === 'error';
     if (r.estado === 'iniciado') { lhmProc = r.proc; notaLHM = ' (iniciado por zmatrix)'; }
     // su icono va al area oculta de la bandeja ("lhm": { "ocultarIcono": false } lo deja como esta)
     // si ya estaba abierto (abierto a mano o con Windows) solo se puede mandar su icono a la
@@ -266,6 +302,12 @@ async function crearSensoresBase(cfg, forzarSim) {
     if (r.estado === 'iniciado') console.log('LibreHardwareMonitor abierto por Zmatrix' + ((cfg.lhm || {}).ocultarIcono !== false ? ' (oculto: sin icono ni ventana)' : ''));
     if (r.estado === 'ya-corria') console.log('LibreHardwareMonitor ya estaba abierto: se usa ese');
     else if (r.estado === 'error') console.warn('Aviso: no pude iniciar LibreHardwareMonitor: ' + r.mensaje);
+  }
+  // si no se pudo abrir, se reintenta en segundo plano (no hace falta reiniciar Zmatrix)
+  if (fallaLHM && lcfg.reintentar !== false) {
+    const cadaMs = lcfg.reintentoMs || 30000;
+    const prov = new SensoresLHMReintento({ url, mapa, abrir: abrirLHM, cadaMs });
+    return { nombre: 'os (LibreHardwareMonitor no responde todavia: se reintenta cada ' + Math.round(cadaMs / 1000) + ' s)', lista: [prov, new SensoresOS()] };
   }
   const conLHM = (lista) => { if (lhmProc) lista.push({ leer: async () => ({}), cerrar: () => { try { lhmProc.kill(); } catch (_) {} } }); return lista; };
   if (origen === 'lhm') return { nombre: 'LibreHardwareMonitor' + notaLHM + ' + os', lista: conLHM([new SensoresLHM(url, mapa), new SensoresOS()]) };

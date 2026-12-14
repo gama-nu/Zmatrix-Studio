@@ -25,6 +25,7 @@ zmatrix-studio/build/redist/
 
 # Herramientas de terceros (las baja dev/herramientas/descargar.ps1)
 zmatrix-engine/herramientas/LibreHardwareMonitor/
+zmatrix-engine/herramientas/PawnIO_setup.exe
 zmatrix-engine/herramientas/PresentMon*.exe
 
 # Material de trabajo y respaldos que no son parte de la app

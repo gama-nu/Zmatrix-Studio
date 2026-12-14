@@ -32,7 +32,7 @@ extraResources:
       - "!herramientas/iconousb-*.txt"
       # LibreHardwareMonitor y PresentMon SI van (dev/herramientas/descargar.ps1 los baja del release oficial);
       # no van su .config (opciones de la PC donde se compila) ni el PawnIO_setup.exe que LHM extrae al usarse
-      # (PawnIO lo baja e instala el setup desde su release oficial: herramientas/instalar-pawnio.ps1)
+      # (el setup oficial va en herramientas/PawnIO_setup.exe y lo instala herramientas/instalar-pawnio.ps1)
       - "!herramientas/LibreHardwareMonitor/LibreHardwareMonitor.config"
       - "!herramientas/LibreHardwareMonitor/PawnIO_setup.exe"
       # diseños personales y estado local

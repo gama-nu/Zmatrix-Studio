@@ -2,8 +2,8 @@
 # SHA-256 fija, y los deja en zmatrix-engine\herramientas\ para que vayan dentro del instalador.
 # Lo corren "npm run instalador" y el workflow de GitHub. No se guardan en git (.gitignore).
 # Licencias: LibreHardwareMonitor MPL-2.0 y PresentMon MIT (textos en zmatrix-engine\herramientas\licencias).
-# PawnIO (driver que usa LibreHardwareMonitor 0.9.6) NO se descarga aqui: lo instala el setup en la PC del
-# usuario desde su release oficial (herramientas\instalar-pawnio.ps1).
+# PawnIO_setup.exe 2.1.0 (driver que usa LibreHardwareMonitor 0.9.6; su instalador permite redistribuirlo sin
+# cambios): el setup de Zmatrix lo instala si falta (herramientas\instalar-pawnio.ps1).
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
 $ProgressPreference = 'SilentlyContinue'
@@ -13,6 +13,8 @@ $LHM_URL = 'https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/release
 $LHM_SHA = '29739c4959b01b348fddad87664066634bcfd4f46e9bf41e4e916c318bcfdb99'
 $PM_URL  = 'https://github.com/GameTechDev/PresentMon/releases/download/v2.6.1/PresentMon-2.6.1-x64.exe'
 $PM_SHA  = '809c339627136cb618b1c702a330045614d90bed42a9a4c74f0d817d8142845a'
+$PW_URL  = 'https://github.com/namazso/PawnIO.Setup/releases/download/2.1.0/PawnIO_setup.exe'
+$PW_SHA  = 'a3a46226c5e2824f4cdd42be0eecbabfc672c86f7889710f5ab1e6ad385b47a0'
 
 function Bajar($url, $sha, $destino) {
   $tmp = "$destino.descargando"
@@ -26,6 +28,13 @@ function Bajar($url, $sha, $destino) {
 $pm = Join-Path $herr (Split-Path $PM_URL -Leaf)
 if ((Test-Path $pm) -and ((Get-FileHash $pm -Algorithm SHA256).Hash.ToLower() -eq $PM_SHA)) { "Ya esta: $pm" }
 else { Bajar $PM_URL $PM_SHA $pm; "Descargado: $pm" }
+
+# PawnIO_setup.exe (firmado por namazso)
+$pw = Join-Path $herr 'PawnIO_setup.exe'
+if ((Test-Path $pw) -and ((Get-FileHash $pw -Algorithm SHA256).Hash.ToLower() -eq $PW_SHA)) { "Ya esta: $pw" }
+else { Bajar $PW_URL $PW_SHA $pw; "Descargado: $pw" }
+$f = Get-AuthenticodeSignature $pw
+if ($f.Status -ne 'Valid' -or $f.SignerCertificate.Subject -notmatch 'CN=namazso\.eu') { throw "PawnIO_setup.exe sin firma valida ($($f.Status))" }
 
 # LibreHardwareMonitor: se compara archivo por archivo con el .zip oficial (sin tocar su .config, que es de esta PC)
 $lhm = Join-Path $herr 'LibreHardwareMonitor'

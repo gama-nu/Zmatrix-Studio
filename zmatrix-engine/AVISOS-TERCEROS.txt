@@ -7,8 +7,9 @@ Zmatrix Studio incluye o usa estos programas de terceros. Gracias a sus autores.
 - PresentMon 2.6.1 (MIT, Copyright (C) Intel Corporation): zmatrix-engine\herramientas\PresentMon-2.6.1-x64.exe
   Licencia: zmatrix-engine\herramientas\licencias\PresentMon-LICENSE.txt
 - .NET Desktop Runtime 10 (Microsoft, MIT): el instalador lo instala si falta.
-- PawnIO 2.1.0 (namazso, https://pawnio.eu): no va dentro de Zmatrix; el instalador lo baja de su release
-  oficial y lo instala si falta.
+- PawnIO 2.1.0 (namazso, https://pawnio.eu): su instalador oficial firmado va sin cambios en
+  zmatrix-engine\herramientas\PawnIO_setup.exe (el propio instalador dice que se puede redistribuir sin
+  modificar) y el setup de Zmatrix lo instala si falta. Fuente del driver: https://github.com/namazso/PawnIO
 - Video de fondo 13820343 (BlueLines, CPU-GPU-Music): Pexels, licencia de Pexels.
 - Videos loop-universo y loop-suave: generados por el autor de Zmatrix con Google Flow.
 - Demas videos de muestra (dream, fractals, lines, nebulosas, psico): el autor de Zmatrix confirma que puede distribuirlos con la app.

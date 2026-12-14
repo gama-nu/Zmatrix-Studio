@@ -39,9 +39,9 @@
       MessageBox MB_OK|MB_ICONEXCLAMATION "Zmatrix Studio quedo instalado, pero no se pudo instalar el .NET Desktop Runtime 10 de Microsoft (codigo $R1).$\r$\n$\r$\nSin ese programa no se ven las temperaturas. Puedes instalarlo a mano desde:$\r$\nhttps://dotnet.microsoft.com/download/dotnet/10.0" /SD IDOK
     ${endIf}
   ${endIf}
-  ; PawnIO (driver que LibreHardwareMonitor usa para leer temperaturas): si falta, se baja de su release
-  ; oficial, se revisa huella y firma, y se instala en silencio. Si no se puede (sin internet), Zmatrix queda
-  ; instalado igual y se avisa.
+  ; PawnIO (driver que LibreHardwareMonitor usa para leer temperaturas): si falta, se instala en silencio
+  ; con el setup oficial que va dentro (se revisan huella y firma). Si no se puede, Zmatrix queda instalado
+  ; igual y se avisa.
   SetDetailsPrint both
   DetailPrint "Revisando el driver PawnIO (temperaturas)..."
   ; sysnative: PowerShell de 64 bits aunque el instalador sea de 32
