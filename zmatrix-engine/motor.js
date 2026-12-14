@@ -2,7 +2,7 @@
 /*
  * Motor de Zmatrix: dibuja un lienzo 480x480 (fondo + elementos) y lo codifica a JPEG.
  * El fondo puede ser color, imagen, GIF o video (decodificado con ffmpeg en segundo plano).
- * Cada elemento tiene "activo": true/false, asi que puedes quitar lo que no quieras.
+ * Cada elemento tiene "activo": true/false (los que tienen false no se dibujan).
  */
 const fs = require('fs');
 const path = require('path');

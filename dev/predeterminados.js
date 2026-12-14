@@ -1,6 +1,6 @@
 'use strict';
 /*
- * Pasa los disenos que tienes en Zmatrix (%APPDATA%\zmatrix-studio\disenos) a los predeterminados de la app
+ * Pasa los disenos de Zmatrix (%APPDATA%\zmatrix-studio\disenos) a los predeterminados de la app
  * (zmatrix-engine/disenos), que son los que vera quien instale Zmatrix. Tambien copia el orden de Inicio
  * (.galeria.json) y los medios de media/ que usen esos disenos y que la app aun no tenga.
  *
@@ -13,7 +13,7 @@
  * guardados de la biblioteca (media/originales) nunca se publican.
  *
  * Los disenos personales los deja fuera el .gitignore: aunque se copien, git no los publica.
- * Nunca borra nada del repositorio: si quitaste un diseno en la app, quitalo a mano del repo.
+ * Nunca borra nada del repositorio.
  */
 const fs = require('fs');
 const path = require('path');

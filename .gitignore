@@ -23,7 +23,7 @@ dev/ffmpeg/trabajo/
 # Instalador de .NET Desktop Runtime 10 que va dentro del setup (lo baja dev/dotnet/descargar.ps1)
 zmatrix-studio/build/redist/
 
-# Herramientas de terceros (se descargan aparte; ver herramientas/LEEME.txt)
+# Herramientas de terceros (las baja dev/herramientas/descargar.ps1)
 zmatrix-engine/herramientas/LibreHardwareMonitor/
 zmatrix-engine/herramientas/PresentMon*.exe
 

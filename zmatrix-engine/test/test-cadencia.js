@@ -56,7 +56,7 @@ test('fps "auto" con video de 24 fps: cada envio avanza exactamente 1 cuadro (fl
   assert.strictEqual(fpsReal, 24);
   assert.strictEqual(aviso, null);
   assert.deepStrictEqual(cuenta(p), { 1: p.length }, 'pasos: ' + JSON.stringify(cuenta(p)));
-  // en tu PC real se midio 0.68 ms; aqui se tolera mas porque la maquina de pruebas es lenta
+  // en una PC real se midio 0.68 ms; aqui se tolera mas porque la maquina de pruebas es lenta
   assert.ok(st.desviacion < 5, 'el ritmo de envio debe ser parejo, desviacion ' + st.desviacion.toFixed(2) + ' ms');
 });
 

@@ -1,6 +1,5 @@
 # Instalador de Zmatrix Studio para Windows (electron-builder).
-# Compilar: npm run instalador   (en Windows o en GitHub Actions; ver .github/workflows/publicar.yml)
-# NO cambiar appId nunca: Windows lo usa para reconocer la app al actualizar y desinstalar.
+# appId fijo: Windows lo usa para reconocer la app al actualizar y desinstalar.
 appId: io.github.gamanu.zmatrix
 productName: Zmatrix Studio          # nombre del .exe y del grupo en el Administrador de tareas: «Zmatrix Studio (N)»
 copyright: Copyright © 2026 gama-nu
@@ -31,7 +30,6 @@ extraResources:
       - "!package-lock.json"
       # datos que la herramienta del icono USB escribe (ahora van a %ProgramData%\Zmatrix)
       - "!herramientas/iconousb-*.txt"
-      # herramientas de terceros: no se redistribuyen (por ahora)
       # LibreHardwareMonitor y PresentMon SI van (dev/herramientas/descargar.ps1 los baja del release oficial);
       # no van su .config (opciones de la PC donde se compila) ni el PawnIO_setup.exe que LHM extrae al usarse
       # (PawnIO lo baja e instala el setup desde su release oficial: herramientas/instalar-pawnio.ps1)
@@ -60,7 +58,7 @@ win:
     - target: nsis
       arch: [x64]
   icon: zmatrix.ico
-  # sin firma de código (opcional, ver CLAUDE.md): Windows SmartScreen avisa la primera vez
+  # sin firma de código: Windows SmartScreen avisa la primera vez
   signAndEditExecutable: true
   verifyUpdateCodeSignature: false
 
@@ -84,4 +82,4 @@ publish:
   provider: github
   owner: gama-nu
   repo: Zmatrix-Studio              # en GitHub los nombres no llevan espacios: «Zmatrix Studio» queda Zmatrix-Studio
-  releaseType: draft                 # el release queda en borrador: nadie lo recibe hasta que se publica a mano
+  releaseType: draft                 # el release se crea en borrador (las actualizaciones solo ven los publicados)

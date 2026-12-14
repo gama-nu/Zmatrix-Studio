@@ -1,7 +1,5 @@
 # Compila el instalador de Zmatrix Studio para Windows y lo sube a un release de GitHub en BORRADOR.
 # Se dispara al subir una etiqueta de versión (por ejemplo v0.11.0) o a mano desde la pestaña Actions.
-# El borrador no le llega a nadie: las actualizaciones automáticas solo ven los releases publicados.
-# Para publicar: revisar el borrador en GitHub (Releases) y pulsar «Publish release».
 name: Publicar instalador
 
 on:

@@ -3,7 +3,7 @@
 # (github.com/namazso/PawnIO.Setup, 2.1.0: la misma que trae LibreHardwareMonitor 0.9.6), se comprueba su huella
 # SHA-256 y su firma (namazso) y se corre "PawnIO_setup.exe -install -silent".
 # Salida: 0 = ya estaba o quedo instalado; otro = no se pudo (Zmatrix se instala igual y solo avisa).
-# PawnIO es del sistema: desinstalar Zmatrix no lo quita (se quita en "Aplicaciones" de Windows).
+# PawnIO es del sistema: desinstalar Zmatrix no lo quita.
 $ErrorActionPreference = 'Stop'
 $URL = 'https://github.com/namazso/PawnIO.Setup/releases/download/2.1.0/PawnIO_setup.exe'
 $SHA = 'a3a46226c5e2824f4cdd42be0eecbabfc672c86f7889710f5ab1e6ad385b47a0'

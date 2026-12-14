@@ -8,8 +8,6 @@
  * Proveedores:
  *  - os   : uso de CPU y RAM reales, sin instalar nada. NO da temperaturas.
  *  - lhm  : LibreHardwareMonitor con su "Remote Web Server" activado (temperaturas, GPU, etc.).
- *           AVISO: esta parte sigue el formato JSON conocido de LHM y NO esta probada en tu equipo.
- *           Si algun valor sale "--", ejecuta "node zmatrix.js sensores" y pasame lo que imprime.
  *  - sim  : valores simulados, para probar el diseno sin depender de nada.
  */
 const os = require('os');
@@ -262,8 +260,8 @@ async function crearSensoresBase(cfg, forzarSim) {
     const r = await asegurarLHM({ baseDir: cfg.baseDir || process.cwd(), url, comando: (cfg.lhm || {}).comando, oculto: (cfg.lhm || {}).ocultarIcono !== false });
     if (r.estado === 'iniciado') { lhmProc = r.proc; notaLHM = ' (iniciado por zmatrix)'; }
     // su icono va al area oculta de la bandeja ("lhm": { "ocultarIcono": false } lo deja como esta)
-    // si ya estaba abierto (lo abriste tu o arranca con Windows) solo se puede mandar su icono a la
-    // flechita ^ (Windows 11); para quitarlo del todo, cierralo y deja que Zmatrix lo abra
+    // si ya estaba abierto (abierto a mano o con Windows) solo se puede mandar su icono a la
+    // flechita ^ (Windows 11); sin icono solo queda si lo abre Zmatrix
     if (r.estado === 'ya-corria' && (cfg.lhm || {}).ocultarIcono !== false) require('./lhm').ocultarIconoLHMLuego();
     if (r.estado === 'iniciado') console.log('LibreHardwareMonitor abierto por Zmatrix' + ((cfg.lhm || {}).ocultarIcono !== false ? ' (oculto: sin icono ni ventana)' : ''));
     if (r.estado === 'ya-corria') console.log('LibreHardwareMonitor ya estaba abierto: se usa ese');
