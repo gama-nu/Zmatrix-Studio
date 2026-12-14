@@ -59,10 +59,24 @@ export function iniciarInicio(ctx) {
   iniciarCarruseles(ctx, { disenos: () => disenos, miniatura });
 }
 
-// Miniatura de un diseno (memoria; si no, la pide: el motor la guarda en disco)
-async function miniatura(n) {
-  if (miniaturas.has(n)) return miniaturas.get(n);
-  try { const u = await window.zm.miniatura(n); if (u) miniaturas.set(n, u); return u; } catch (_) { return null; }
+// Miniatura de un diseno (memoria; si no, la pide: el motor la guarda en disco).
+// La usan la galeria y los carruseles: al llegar se pone en TODAS las tarjetas de ese diseno,
+// pida quien la pida (antes, si la pedia un carrusel primero, la tarjeta de la galeria se quedaba vacia).
+const pidiendo = new Map(); // nombre -> promesa en curso (una sola peticion por diseno)
+function miniatura(n) {
+  if (miniaturas.has(n)) return Promise.resolve(miniaturas.get(n));
+  if (pidiendo.has(n)) return pidiendo.get(n);
+  const p = window.zm.miniatura(n)
+    .then((u) => { if (u) { miniaturas.set(n, u); ponerMiniatura(n, u); } return u || null; })
+    .catch(() => null)
+    .finally(() => pidiendo.delete(n));
+  pidiendo.set(n, p);
+  return p;
+}
+function ponerMiniatura(n, url) {
+  for (const img of document.querySelectorAll(`.tarjeta-diseno[data-nombre="${CSS.escape(n)}"] img.miniatura`)) {
+    if (img.getAttribute('src') !== url) img.src = url;
+  }
 }
 
 // Al entrar a la vista: datos frescos y miniaturas
@@ -501,14 +515,9 @@ function pintarGaleriaMarcas() {
 async function cargarMiniaturas() {
   for (const n of disenos) {
     if (C.vista() !== 'inicio') return;
-    if (miniaturas.has(n)) continue;
-    try {
-      const url = await window.zm.miniatura(n);
-      if (!url) continue;
-      miniaturas.set(n, url);
-      const img = document.querySelector(`.tarjeta-diseno[data-nombre="${CSS.escape(n)}"] img.miniatura`);
-      if (img) img.src = url;
-    } catch (_) { /* sin miniatura */ }
+    // ya en memoria (p. ej. la pidio un carrusel): igual se pone en la tarjeta si le falta
+    if (miniaturas.has(n)) { ponerMiniatura(n, miniaturas.get(n)); continue; }
+    await miniatura(n); // sin miniatura: la tarjeta se queda con el fondo de carga
   }
 }
 
