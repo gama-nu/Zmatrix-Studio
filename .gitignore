@@ -35,3 +35,6 @@ PROMPT-para-Claude-Code.md
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Notas privadas de desarrollo (no se publican)
+CLAUDE.md
