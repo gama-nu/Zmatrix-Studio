@@ -18,6 +18,7 @@ class Medios {
     this.tInfo = 0;
     this.portada = null;     // Buffer de la imagen (jpg/png) o null
     this.vPortada = 0;       // sube cada vez que cambia la portada
+    this.marca = Date.now().toString(36); // con vPortada, distingue las portadas aunque el lector se vuelva a crear
     this.proc = null;
     this.vivo = false;
     this.error = '';

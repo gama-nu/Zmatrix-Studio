@@ -6,13 +6,311 @@ const { app } = require('electron');
 
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Ajustes -> Pantallas web: encenderla, abrir la pagina de verdad en otra ventana y apagarla
+const WEB = (cfg) => `http://127.0.0.1:${cfg.puerto || 8480}/`;
+async function probarWeb({ js, ok, captura, salida, cfg }) {
+  const { BrowserWindow } = require('electron');
+  await js("document.querySelector('[data-vista=\"ajustes\"]').click()"); await dormir(900);
+  ok(!(await js('window.zm.leerWeb()')).activo, 'las pantallas web vienen apagadas');
+  await js("document.getElementById('webActiva').click()"); await dormir(900);
+  const e = await js('window.zm.leerWeb()');
+  ok(e.activo && !e.error, 'la web se enciende desde Ajustes' + (e.error ? ': ' + e.error : ''));
+  ok(!e.direcciones.length || (await js("document.getElementById('webDir').textContent")) === e.direcciones[0], 'se ve la dirección (' + e.direcciones[0] + ')');
+  const w = new BrowserWindow({ show: true, x: 0, y: 0, width: 320, height: 534, useContentSize: true, webPreferences: { partition: 'prueba-web' } });
+  const enWeb = (c) => w.webContents.executeJavaScript(c);
+  const hasta = async (f, ms = 8000) => { for (let t = 0; t < ms; t += 200) { try { if (await f()) return true; } catch (_) {} await dormir(200); } return false; };
+  await w.loadURL(WEB(cfg));
+  await hasta(() => enWeb('__zmweb.version()'));
+  ok(await hasta(() => enWeb('__zmweb.pintor.els.length > 0')), 'la página recibe el diseño');
+  const disp = () => js('window.zm.leerDispositivos()');
+  const otro = async () => (await disp()).lista.find((d) => !d.esLcd);
+  ok(await hasta(async () => (await disp()).lista.length === 2 && (await otro()).conectado), 'el historial guarda el dispositivo nuevo');
+  let d = await otro();
+  const lcd = (await disp()).lista[0].diseno;
+  ok(d.sigue && d.diseno === lcd, 'empieza igual que el principal');
+  ok(await hasta(() => js("document.querySelectorAll('.disp-tarjeta').length === 2")), 'Ajustes lista los dispositivos');
+  await js("document.getElementById('webBloque').scrollIntoView()"); await captura('40-ajustes-web.png');
+  await js("document.getElementById('secDispositivos').scrollIntoView({ block: 'center' })"); await dormir(200); await captura('41-ajustes-dispositivos.png');
+  // nombre
+  await js("(() => { const i = document.querySelectorAll('.disp-nombre')[1]; i.value = 'Tablet de prueba'; i.dispatchEvent(new Event('change')); })()"); await dormir(400);
+  ok((await otro()).nombre === 'Tablet de prueba', 'se le puede cambiar el nombre');
+  // menu de arriba
+  await js("document.querySelector('[data-vista=\"inicio\"]').click()"); await dormir(700);
+  ok((await js("document.getElementById('masDisp').textContent")) === '+1', 'el indicador dice +1');
+  await js("document.getElementById('hoverDisp').style.display = 'flex'"); await dormir(150); await captura('42-hover-dispositivos.png');
+  ok((await js("document.getElementById('hoverDisp').textContent")).includes('Tablet de prueba'), 'al pasar el ratón dice a quién se envía');
+  await js("document.getElementById('hoverDisp').style.display = ''; document.getElementById('pildora').click()"); await dormir(200); await captura('43-menu-dispositivos.png');
+  await js("window.__cuadros = 0; window.zm.on('cuadro', () => { window.__cuadros++; })");
+  await js("document.querySelectorAll('.disp-op')[1].click()"); await dormir(300);
+  await js('window.__cuadros = 0');
+  ok((await disp()).elegido === d.id && (await js("document.getElementById('estadoTxt').textContent")).startsWith('Tablet de prueba'), 'el menú cambia el dispositivo que se configura');
+  ok(await js("document.getElementById('tAhora').textContent === 'En Tablet de prueba ahora' && document.getElementById('btnLcd').hidden && !document.getElementById('autoActivo')"), 'Inicio pasa a ese dispositivo');
+  ok(await hasta(() => js('window.__cuadros > 0 && window.__zm.limites.length > 0'), 15000), 'su vista previa se dibuja sin tocar el LCD');
+  // diseno propio
+  let antes = await enWeb('__zmweb.version()');
+  await js("document.querySelector('.tarjeta-diseno[data-nombre=\"grande-reloj\"] .mini-boton').click()");
+  ok(await hasta(async () => (await enWeb('__zmweb.version()')) !== antes), 'elegir un diseño lo cambia en la página');
+  let l = (await disp()).lista; d = await otro();
+  ok(!d.sigue && d.diseno === 'grande-reloj' && l[0].diseno === lcd, 'queda con diseño propio y el LCD no cambia');
+  await dormir(1500); await captura('44-inicio-dispositivo.png');
+  ok(await hasta(() => enWeb('__zmweb.pintor.datos.cpuTemp > 0')), 'la página recibe los datos de los sensores');
+  // editar su copia no cambia el original
+  antes = await enWeb('__zmweb.version()');
+  await js("document.querySelector('[data-vista=\"editor\"]').click()"); await dormir(700);
+  await js("(() => { const i = document.getElementById('brillo'); window.__zm.diseno.elementos[0].x += 25; i.value = 70; i.dispatchEvent(new Event('input')); })()");
+  ok(await hasta(async () => (await enWeb('__zmweb.version()')) !== antes), 'lo que se edita se ve en vivo en el dispositivo');
+  await captura('45-editor-dispositivo.png');
+  await js("document.getElementById('btnGuardar').click()"); await dormir(700);
+  d = await otro();
+  const { disenosDir } = cfg;
+  const leer = (...p) => JSON.parse(fs.readFileSync(path.join(disenosDir, ...p), 'utf8'));
+  const o1 = (await disp()).orientacion;
+  ok(o1 === 'vertical', 'el editor abre en la orientación del dispositivo');
+  ok(d.version && leer('equipos', d.id, o1, 'grande-reloj.json').brillo === 70 && leer('grande-reloj.json').brillo !== 70, 'guardar solo cambia la versión de ese dispositivo');
+  ok(d.formas.vertical === 'propia' && d.formas.horizontal === 'auto', 'solo la orientación editada pasa a ser tuya');
+  // la forma de la pantalla
+  const lienzo = () => js("(() => { const r = document.getElementById('lcd').getBoundingClientRect(), l = window.__zm.diseno.lienzo, i = document.getElementById('previa'); return { r: r.width / r.height, l, i: i.naturalWidth / i.naturalHeight, txt: document.getElementById('tamLienzo').textContent }; })()");
+  const calza = async () => { const m = await lienzo(); return m.l && Math.abs(m.r - m.l.ancho / m.l.alto) < 0.01 && Math.abs(m.i - m.l.ancho / m.l.alto) < 0.01 && m.txt === m.l.ancho + ' × ' + m.l.alto; };
+  let m = await lienzo();
+  ok(await hasta(calza) && m.l.ancho === 480 && m.l.alto === 800, 'el lienzo tiene la forma de la pantalla (' + m.txt + ')');
+  ok(await enWeb("(() => { const c = document.querySelector('canvas').getBoundingClientRect(); return c.width >= innerWidth - 1 && c.height >= innerHeight - 1; })()"), 'el diseño llena la pantalla del dispositivo');
+  antes = await enWeb('__zmweb.version()');
+  await js("document.querySelector('[data-orientacion=\"horizontal\"]').click()");
+  ok(await hasta(async () => (await calza()) && (await lienzo()).l.ancho > 480), 'el botón Horizontal enseña la otra versión'); await dormir(1500);
+  m = await lienzo(); await captura('45b-editor-horizontal.png');
+  ok((await enWeb('__zmweb.version()')) === antes, 'ver la otra orientación no cambia lo que muestra el dispositivo');
+  // agregar y guias usan el centro del lienzo
+  await js("[...document.querySelectorAll('#paleta button, .paleta button')].find((b) => b.textContent.includes('Texto')).click()"); await dormir(900);
+  const nuevo = await js("window.__zm.diseno.elementos[window.__zm.sel]");
+  ok(nuevo.x === m.l.ancho / 2, 'lo nuevo aparece al centro del lienzo');
+  await js("document.getElementById('btnGuardar').click()"); await dormir(700);
+  ok((await otro()).formas.horizontal === 'propia' && leer('equipos', d.id, 'horizontal', 'grande-reloj.json').lienzo.ancho === m.l.ancho, 'se guarda la versión horizontal aparte');
+  w.setContentSize(854, 480);
+  ok(await hasta(() => enWeb("__zmweb.pintor.diseno.lienzo.ancho > 480")), 'al girar el dispositivo aparece su versión horizontal');
+  ok(await enWeb("__zmweb.pintor.diseno.elementos.some((e) => e.texto === 'TEXTO')"), 'y es la que editaste');
+  await dormir(1500); fs.writeFileSync(path.join(salida, '45c-pagina-horizontal.png'), (await w.webContents.capturePage()).toPNG());
+  await js("document.querySelector('#barraForma [data-forma=\"auto\"]').click()"); await dormir(300); await captura('45d-reajustar.png');
+  await js("document.getElementById('modalForm').requestSubmit()"); await dormir(1200);
+  ok((await otro()).formas.horizontal === 'auto' && !(await js("window.__zm.diseno.elementos.some((e) => e.texto === 'TEXTO')")), '«Reajustar» la vuelve a generar');
+  ok(await hasta(() => enWeb("!__zmweb.pintor.diseno.elementos.some((e) => e.texto === 'TEXTO')")), 'y llega al dispositivo');
+  await js("document.querySelector('#barraForma [data-forma=\"entero\"]').click()"); await dormir(1500);
+  ok((await otro()).formas.horizontal === 'entero', '«Entero y centrado» se guarda'); await captura('45e-entero.png');
+  await js("document.querySelector('#barraForma [data-forma=\"auto\"]').click()"); await dormir(600);
+  w.setContentSize(320, 534); await js("document.querySelector('[data-orientacion=\"vertical\"]').click()"); await dormir(1500);
+  ok((await js('window.__zm.diseno.brillo')) === 70, 'la vertical conserva lo que editaste');
+  // biblioteca del dispositivo
+  await js("document.querySelector('[data-vista=\"inicio\"]').click()"); await dormir(900);
+  const mia = (n) => `.tarjeta-mia[data-nombre="${n}"]`;
+  ok(await js(`document.querySelector('${mia('grande-reloj')} .estado-mio').textContent === 'Editado aquí'`), 'lo que elegiste y editaste está en «De Tablet de prueba»');
+  ok(!(await js("document.querySelector('.tarjeta-diseno [title=\"Borrar\"]')")), 'desde otro dispositivo no se borra la biblioteca general');
+  await js("document.querySelector('.tarjeta-diseno[data-nombre=\"grande-reloj\"] [title=\"Duplicar\"]').click()");
+  const copia = 'grande-reloj copia';
+  ok(await hasta(() => js(`!!document.querySelector('${mia(copia)} .estado-mio.solo')`)), 'duplicar crea uno solo de ese dispositivo');
+  ok(!(await js(`document.querySelector('.tarjeta-diseno[data-nombre="${copia}"]')`)) && leer('equipos', d.id, 'vertical', copia + '.json').brillo === 70, 'no entra a la biblioteca general y conserva lo editado');
+  ok(await js("(() => { const i = document.getElementById('previaInicio'); return i.complete && i.naturalWidth > 0; })()"), 'al volver a Inicio la vista previa no se queda vacía');
+  await dormir(1200); await captura('45f-biblioteca.png');
+  await js(`document.querySelector('${mia(copia)} [data-hacer="copiar"]').click()`); await dormir(200); await captura('45g-copiar-a.png');
+  await js("document.getElementById('modalForm').requestSubmit()"); await dormir(500);
+  ok((await disp()).lista[0].disenos.some((x) => x.nombre === copia), '«Copiar a otro dispositivo» lo agrega al LCD');
+  await js(`document.querySelector('${mia(copia)} [data-hacer="biblioteca"]').click()`);
+  ok(await hasta(() => js(`!!document.querySelector('.tarjeta-diseno[data-nombre="${copia}"]')`)), '«Pasar a la biblioteca» lo pone para todos');
+  await js(`document.querySelector('${mia(copia)} [data-hacer="quitar"]').click()`); await dormir(200);
+  await js("document.getElementById('modalForm').requestSubmit()"); await dormir(700);
+  ok(!(await js(`document.querySelector('${mia(copia)}')`)) && await js(`!!document.querySelector('.tarjeta-diseno[data-nombre="${copia}"]')`), 'quitarlo del dispositivo no lo borra de la biblioteca');
+  // enviar a todos y volver a lo suyo
+  await js("document.querySelector('[data-vista=\"inicio\"]').click()"); await dormir(500);
+  await js("document.getElementById('pildora').click()"); await dormir(150);
+  await js("document.querySelector('#menuDisp [data-clave=\"todos\"]').click()"); await dormir(900);
+  d = await otro(); ok(d.sigue && d.diseno === lcd && (await js('window.__zm.nombre')) === lcd, '«Enviar a todos» lo pone igual que el principal');
+  await js("document.getElementById('dispPropio').click()"); await dormir(900);
+  d = await otro(); ok(!d.sigue && d.diseno === 'grande-reloj' && d.version, 'su diseño propio seguía guardado');
+  // principal
+  await js(`window.zm.accionDispositivo('principal', '${d.id}')`); await dormir(500);
+  l = (await disp()).lista; ok((await disp()).principal === d.id && l[0].diseno === lcd && l[1].diseno === 'grande-reloj', 'cambiar el principal no cambia lo que muestra cada uno');
+  await js("window.zm.accionDispositivo('principal', 'lcd')"); await dormir(300);
+  // dibujar en la PC
+  await js(`window.zm.editarDispositivo('${d.id}', { calidad: 'pc' })`);
+  ok(await hasta(() => enWeb("!document.getElementById('recibido').hidden"), 15000), '«Dibujar en la PC»: la página muestra los cuadros que llegan');
+  await dormir(1500); fs.writeFileSync(path.join(salida, '46-pagina-pc.png'), (await w.webContents.capturePage()).toPNG());
+  await js(`window.zm.editarDispositivo('${d.id}', { calidad: 'auto' })`);
+  ok(await hasta(() => enWeb("document.getElementById('recibido').hidden")), 'al quitarla vuelve a dibujar el dispositivo');
+  // se recuerda al volver
+  await w.loadURL('about:blank');
+  ok(await hasta(async () => !(await otro()).conectado, 14000), 'al cerrarla queda sin conexión en la lista');
+  await w.loadURL(WEB(cfg));
+  ok(await hasta(async () => (await otro()).conectado && (await disp()).lista.length === 2) && (await otro()).diseno === 'grande-reloj', 'al volver se reconoce y conserva su diseño');
+  await dormir(1500); fs.writeFileSync(path.join(salida, '47-pagina.png'), (await w.webContents.capturePage()).toPNG());
+  await js("window.zm.guardarWeb({ pin: '4321' })"); await dormir(2500);
+  ok(!(await enWeb("document.getElementById('pin').hidden")), 'al poner PIN la página lo pide');
+  await js("window.zm.guardarWeb({ pin: '' })");
+  // perdio la cookie: se reconoce por la copia; y si pierde todo, se une a mano
+  await w.webContents.session.clearStorageData({ storages: ['cookies'] });
+  await w.loadURL(WEB(cfg)); await dormir(2500);
+  ok((await disp()).lista.length === 2 && (await otro()).conectado, 'sin cookies se reconoce igual');
+  await w.loadURL('about:blank'); await w.webContents.session.clearStorageData();
+  await w.loadURL(WEB(cfg));
+  ok(await hasta(async () => (await disp()).lista.length === 3), 'sin cookies ni memoria entra como otro');
+  await js("document.querySelector('[data-vista=\"ajustes\"]').click()"); await dormir(900);
+  const dup = (await disp()).lista[2].id;
+  await js("document.getElementById('secDispositivos').scrollIntoView({ block: 'center' })"); await dormir(300); await captura('48-unir.png');
+  await js(`(() => { const s = document.querySelector('.disp-tarjeta[data-id="${dup}"] [data-hacer="unir"]'); s.value = '${d.id}'; s.dispatchEvent(new Event('change')); })()`); await dormir(300); await captura('49-unir-confirmar.png');
+  await js("document.getElementById('modalForm').requestSubmit()"); await dormir(2500);
+  l = (await disp()).lista;
+  ok(l.length === 2 && l[1].nombre === 'Tablet de prueba' && l[1].conectado && l[1].diseno === 'grande-reloj', '«Es el mismo que» los une y sigue conectado');
+  // olvidar y dejar todo como estaba
+  w.destroy();
+  await js("document.getElementById('pildora').click()"); await dormir(150);
+  await js("document.querySelectorAll('.disp-op')[0].click()"); await dormir(900);
+  ok((await js('window.__zm.nombre')) === lcd && !(await js("document.getElementById('btnLcd').hidden")), 'al volver al LCD se configura el LCD');
+  await js("document.querySelector('[data-vista=\"ajustes\"]').click()"); await dormir(900);
+  await js("document.querySelector('[data-hacer=\"olvidar\"]').click()"); await dormir(200);
+  await js("document.getElementById('modalForm').requestSubmit()"); await dormir(700);
+  ok((await disp()).lista.length === 1, 'olvidar lo quita de la lista');
+  await js("document.getElementById('webActiva').click()"); await dormir(900);
+  ok(await new Promise((r) => require('http').get(WEB(cfg), () => r(false)).on('error', () => r(true))), 'al apagarla deja de responder');
+}
+
+// Clima y musica en la pagina, aunque el LCD muestre un diseno que no los usa
+async function probarMedios({ js, ok, captura, salida, cfg }) {
+  const { BrowserWindow } = require('electron');
+  const hasta = async (f, ms = 8000) => { for (let t = 0; t < ms; t += 200) { try { if (await f()) return true; } catch (_) {} await dormir(200); } return false; };
+  const disp = () => js('window.zm.leerDispositivos()'), otro = async () => (await disp()).lista.find((d) => !d.esLcd), audio = async () => (await js('window.zm.info()')).audio.estado;
+  await js('window.zm.guardarWeb({ activo: true })');
+  const w = new BrowserWindow({ show: true, x: 0, y: 0, width: 320, height: 534, useContentSize: true, webPreferences: { partition: 'prueba-medios' } });
+  const enWeb = (c) => w.webContents.executeJavaScript(c), errores = [];
+  w.webContents.on('console-message', (e) => { if (/Uncaught/.test(e.message)) errores.push(e.message); });
+  await w.loadURL(WEB(cfg));
+  ok(await hasta(async () => (await otro()).conectado && await enWeb('__zmweb.version()')), 'se conecta otra tablet');
+  // se le pone un diseno propio y se vuelve al LCD: asi nada mas que la pagina necesita sus datos
+  const poner = async (n) => {
+    await js("document.querySelector('.pestanas [data-vista=\"inicio\"]').click()"); await dormir(500);
+    await js("document.getElementById('pildora').click()"); await dormir(150); await js("document.querySelectorAll('.disp-op')[1].click()"); await dormir(700);
+    await js(`document.querySelector('.tarjeta-diseno[data-nombre="${n}"] .mini-boton').click()`);
+    const bien = await hasta(async () => (await otro()).diseno === n); await dormir(300);
+    await js("document.getElementById('pildora').click()"); await dormir(150); await js("document.querySelectorAll('.disp-op')[0].click()"); await dormir(700);
+    return bien && !(await otro()).falta.length;
+  };
+  const foto = async (n) => fs.writeFileSync(path.join(salida, n), (await w.webContents.capturePage()).toPNG());
+  ok((await audio()) === 'apagado', 'sin música en ningún diseño no se escucha nada');
+  ok(await poner('musica-ahora'), 'Ajustes ya no avisa que falten partes en «musica-ahora»');
+  ok(await hasta(() => enWeb('(() => { const a = __zmweb.pintor.audioActual(); return !!a && a.bandas.length === 64 && a.bandas.some((v) => v > 0.2); })()')), 'la música de la PC llega a la página, aunque el LCD no la use');
+  ok(await hasta(() => enWeb("__zmweb.pintor.suena.titulo.startsWith('Midnight') && __zmweb.pintor.portadaImg.width === 160 && __zmweb.pintor.datos.cancionProgreso > 0")), 'y la canción, su avance y su portada');
+  const n1 = await enWeb('__zmweb.pintor.audio.t'); await dormir(300);
+  ok((await enWeb('__zmweb.pintor.audio.t')) > n1, 'el audio sigue llegando');
+  await foto('60-musica.png');
+  ok(await poner('clima-vivo'), 'Ajustes tampoco avisa en «clima-vivo»');
+  ok(await hasta(() => enWeb('__zmweb.pintor.datos.climaCodigo === 2 && __zmweb.pintor.datos.climaTemp > 0')), 'el clima llega a la página'); await dormir(800); await foto('61-clima.png');
+  // sin ciudad elegida, avisa y lleva a elegirla
+  ok((await otro()).sinCiudad === true && !(await disp()).lista[0].sinCiudad, 'sabe qué dispositivo necesita la ciudad del clima');
+  await js("document.getElementById('pildora').click()"); await dormir(150); await js("document.querySelectorAll('.disp-op')[1].click()"); await dormir(900);
+  ok(await js("!!document.querySelector('#ahoraClima .sin-ciudad')"), 'Inicio avisa que falta la ciudad'); await captura('62-sin-ciudad.png');
+  await js("document.querySelector('#ahoraClima button').click()"); await dormir(1200);
+  ok(await js("document.activeElement.id === 'ajCiudad'"), 'y el botón lleva a buscarla');
+  await js("(() => { const x = document.getElementById('ajCiudad'); x.value = 'Monterrey'; x.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); })()"); await dormir(500);
+  await js("document.querySelector('.resultados-clima button').click()"); await dormir(900);
+  ok(((await js('window.zm.leerAjustes()')).ajustes.clima || {}).lat === 25.67 && !(await otro()).sinCiudad && (await js("document.getElementById('ajCiudadActual').textContent")).includes('Monterrey'), 'elegir la ciudad la guarda sin pulsar «Guardar ajustes»'); await captura('63-ciudad.png');
+  // si un elemento falla, lo demas se sigue viendo
+  await enWeb("(() => { const p = __zmweb.pintor; p.escena = () => { throw new Error('prueba'); }; })()"); await dormir(1500);
+  ok(await enWeb('Object.keys(__zmweb.pintor.rotos).length > 0') && (await otro()).conectado, 'un elemento que falla no detiene la página');
+  ok(await hasta(async () => (await audio()) === 'apagado'), 'sin música en pantalla se deja de escuchar');
+  await poner('musica-barras'); ok(await hasta(async () => (await audio()) === 'escuchando'), 'y vuelve a escuchar si hace falta');
+  ok(!errores.length, 'la página no tuvo errores ' + errores.slice(0, 2).join());
+  w.destroy();
+  ok(await hasta(async () => (await audio()) === 'apagado', 15000), 'al cerrar la página se deja de escuchar');
+  await js("window.zm.accionDispositivo('olvidar', '" + (await otro()).id + "')"); await js('window.zm.guardarWeb({ activo: false })'); await dormir(500);
+}
+
+// Cambio automatico de cada dispositivo: reglas, carrusel, alertas, noche y transiciones de la pagina
+async function probarCambio({ js, ok, captura, salida, cfg }) {
+  const { BrowserWindow } = require('electron');
+  const hasta = async (f, ms = 8000) => { for (let t = 0; t < ms; t += 200) { try { if (await f()) return true; } catch (_) {} await dormir(200); } return false; };
+  const disp = () => js('window.zm.leerDispositivos()'), otro = async () => (await disp()).lista.find((d) => !d.esLcd);
+  await js('window.zm.guardarWeb({ activo: true })');
+  const w = new BrowserWindow({ show: true, x: 0, y: 0, width: 320, height: 534, useContentSize: true, webPreferences: { partition: 'prueba-cambio' } });
+  const enWeb = (c) => w.webContents.executeJavaScript(c);
+  await w.loadURL(WEB(cfg));
+  ok(await hasta(async () => (await otro()).conectado && await enWeb('__zmweb.version()')), 'se conecta una tablet');
+  let d = await otro(), l;
+  const lcd = (await disp()).lista[0].diseno;
+  await js(`window.zm.editarDispositivo('${d.id}', { nombre: 'Tablet de prueba' })`);
+  await js("document.querySelector('[data-vista=\"inicio\"]').click()"); await dormir(500);
+  await js("document.getElementById('pildora').click()"); await dormir(150);
+  await js("document.querySelectorAll('.disp-op')[1].click()"); await dormir(900);
+  await js("document.querySelector('.tarjeta-diseno[data-nombre=\"grande-reloj\"] .mini-boton').click()");
+  ok(await hasta(async () => (await otro()).diseno === 'grande-reloj'), 'con su propio diseño');
+  // reglas y carruseles suyos
+  ok(await hasta(() => js("!!document.getElementById('autoActivo') && !!document.getElementById('listaCarruseles')")), 'con diseño propio, Inicio enseña sus reglas y carruseles');
+  await enWeb("window.__tr = []; setInterval(function () { var t = __zmweb.transicion(); if (t && __tr[__tr.length - 1] !== t) __tr.push(t); if (!t && __tr[__tr.length - 1]) __tr.push(null); }, 30)");
+  await js("window.zm.guardarCarruseles([{ id: 'w1', nombre: 'De la tablet', disenos: ['grande-reloj', 'gamer-hud'], segundos: 5, transicion: { tipo: 'circulo', ms: 1500 } }]).then(() => window.zm.activarCarrusel('w1'))");
+  ok(await hasta(async () => (await otro()).diseno === 'gamer-hud', 12000) && (await disp()).lista[0].diseno === lcd, 'su carrusel cambia ese dispositivo y el LCD no');
+  ok(await hasta(async () => (await enWeb('__tr')).includes('circulo')), 'la página hace la transición del carrusel');
+  for (let i = 0; i < 40 && !(await enWeb('__zmweb.transicion()')); i++) await dormir(200);
+  await dormir(750); fs.writeFileSync(path.join(salida, '50-transicion.png'), (await w.webContents.capturePage()).toPNG());
+  await js("document.querySelector('.pestanas [data-vista=\"inicio\"]').click()"); ok(await hasta(() => js("document.querySelectorAll('#listaCarruseles .carrusel.activo').length === 1")), 'su carrusel sale activo en Inicio'); await dormir(900); await captura('51-inicio-propio.png');
+  await js('window.zm.activarCarrusel(null)'); await dormir(500);
+  ok(!(await otro()).disenos.some((x) => x.nombre === 'gamer-hud'), 'lo que pone el carrusel no entra a «De Tablet de prueba»');
+  await js("document.querySelector('.tarjeta-diseno[data-nombre=\"gamer-hud\"] .mini-boton').click()"); await dormir(1500);
+  await js("document.querySelector('.tarjeta-diseno[data-nombre=\"grande-reloj\"] .mini-boton').click()"); await dormir(1500);
+  // Ajustes: elegir el dispositivo y «Propio»
+  await js("document.querySelector('[data-vista=\"ajustes\"]').click()"); await dormir(900);
+  ok((await js("document.getElementById('ajCual').value")) === d.id && await js("document.getElementById('ajAlertas').closest('fieldset').disabled"), 'Ajustes abre con ese dispositivo, igual que el principal');
+  await js("document.querySelector('[data-propio=\"alertas-si\"]').click(); document.querySelector('[data-propio=\"noche-si\"]').click()"); await dormir(200);
+  const pon = (id, v) => js(`(() => { const i = document.getElementById('${id}'); if (i.type === 'checkbox') { if (i.checked !== ${JSON.stringify(v)}) i.click(); } else { i.value = ${JSON.stringify(v)}; i.dispatchEvent(new Event('change')); } })()`);
+  for (const [id, v] of [['ajAlertas', true], ['ajAlLim0', 1], ['ajNoche', true], ['ajNocheDe', '00:00'], ['ajNocheA', '23:59'], ['ajNocheBr', 20]]) await pon(id, v);
+  await js("document.getElementById('secCambio').scrollIntoView()"); await dormir(900); await captura('52-ajustes-cambio.png');
+  await js("document.getElementById('btnGuardarAjustes').click()");
+  ok(await hasta(async () => (await otro()).aviso === 'alerta'), 'su alerta se activa');
+  ok(await hasta(() => enWeb("__tr.includes('desvanecer')")), 'y llega con su transición');
+  l = (await disp()).lista;
+  ok(l[1].diseno === 'grande-reloj' && l[0].diseno === lcd && !l[0].aviso && !(await js('window.zm.leerAjustes()')).ajustes.alertas.activo, 'solo en ese dispositivo, y su diseño elegido sigue siendo el mismo');
+  ok(await hasta(() => enWeb('__zmweb.luz() === 20')) && Number(await enWeb("document.getElementById('noche').style.opacity")) > 0.4, 'su modo noche oscurece la página');
+  await dormir(2500); fs.writeFileSync(path.join(salida, '53-alerta-noche.png'), (await w.webContents.capturePage()).toPNG());
+  await js("document.querySelector('[data-vista=\"inicio\"]').click()"); await dormir(900);
+  ok((await js("document.getElementById('ahoraMotivo').textContent")).includes('Alerta') && (await js('window.__zm.nombre')) === 'grande-reloj', 'Inicio lo dice y el editor no cambia de diseño');
+  await js("document.querySelector('[data-vista=\"ajustes\"]').click()"); await dormir(900);
+  await js("document.querySelector('[data-propio=\"alertas-no\"]').click(); document.querySelector('[data-propio=\"noche-no\"]').click(); document.getElementById('btnGuardarAjustes').click()");
+  ok(await hasta(async () => !(await otro()).aviso && (await enWeb('__zmweb.luz()')) === 100), 'con «Igual que el principal» se quitan las dos');
+  // la alerta del principal llega a los que no tienen la suya, aunque tengan su diseno
+  const al = (await js('window.zm.leerAjustes()')).ajustes.alertas;
+  await js(`window.zm.guardarAjustes({ alertas: ${JSON.stringify({ ...al, activo: true, reglas: [{ metrica: 'cpuTemp', mayorQue: 1, activo: true }] })} })`);
+  ok(await hasta(async () => { const x = (await disp()).lista; return x[0].diseno === al.diseno && x[1].aviso === 'alerta' && x[1].diseno === 'grande-reloj'; }), 'la alerta del principal se ve en todos');
+  await js(`window.zm.guardarAjustes({ alertas: ${JSON.stringify(al)} })`);
+  ok(await hasta(async () => { const x = (await disp()).lista; return x[0].diseno === lcd && !x[1].aviso; }), 'y al terminar vuelve cada uno a lo suyo');
+  // cada transicion, en la pagina
+  await hasta(() => enWeb('!__zmweb.transicion()')); await dormir(1500);
+  await enWeb('__tr.length = 0');
+  const pr = await js("window.zm.probarTransicion({ tipo: 'voltear', ms: 600 })");
+  ok(pr.otro && await hasta(async () => (await enWeb('__tr')).filter((x) => x === 'voltear').length === 2, 14000), '«▶ Probar» va a otro diseño y regresa en la página');
+  ok((await otro()).diseno === 'grande-reloj' && await hasta(() => enWeb("document.getElementById('foto').hidden && document.getElementById('vista').style.transform === 'none'")), 'y todo queda como estaba');
+  await js("document.querySelector('[data-vista=\"inicio\"]').click()"); await dormir(700);
+  // con la tablet de principal, el LCD conserva su carrusel y lo sigue moviendo solo
+  await js("document.getElementById('pildora').click()"); await dormir(150);
+  await js("document.querySelectorAll('.disp-op')[0].click()"); await dormir(900);
+  await js("window.zm.guardarCarruseles([{ id: 'l1', nombre: 'Del LCD', disenos: ['grande-reloj', 'gamer-hud'], segundos: 4, transicion: { tipo: 'zoom', ms: 400 } }]).then(() => window.zm.activarCarrusel('l1'))");
+  await js(`window.zm.elegirDispositivo('${d.id}')`);
+  await js(`window.zm.accionDispositivo('principal', '${d.id}')`);
+  const vistos = new Set();
+  ok(await hasta(async () => { const x = (await disp()).lista; vistos.add(x[0].diseno); return vistos.has('grande-reloj') && vistos.has('gamer-hud') && x[1].diseno === 'grande-reloj'; }, 14000), 'con otro principal, el LCD sigue con su carrusel');
+  await js("window.zm.accionDispositivo('principal', 'lcd')");
+  await js("window.zm.elegirDispositivo('lcd')");
+  ok((await js('window.zm.leerCarruseles()')).activo === 'l1', 'y al volver a ser el principal también');
+  await js('window.zm.activarCarrusel(null).then(() => window.zm.guardarCarruseles([]))');
+  await js(`window.zm.abrirDiseno('${lcd}', { manual: true })`); await dormir(900);
+  w.destroy();
+  await js("document.getElementById('pildora').click()"); await dormir(150);
+  await js("document.querySelectorAll('.disp-op')[0].click()"); await dormir(900);
+  await js(`window.zm.accionDispositivo('olvidar', '${d.id}')`);
+  await js('window.zm.guardarWeb({ activo: false })');
+  await js("document.querySelector('[data-vista=\"ajustes\"]').click()"); await dormir(900);
+}
+
 async function correr(win, cfg) {
   win.webContents.on('console-message', (ev) => { const m = ev.message || ''; if (/error|uncaught/i.test(m) || ev.level === 'error' || ev.level === 3) console.error('[ventana] ' + m); });
   const js = (code) => win.webContents.executeJavaScript(code).catch((e) => { console.error('[js] fallo: ' + code.slice(0, 160)); throw e; });
   const salida = cfg.salida;
   fs.mkdirSync(salida, { recursive: true });
   const resultados = [];
-  const ok = (cond, txt) => { resultados.push((cond ? 'OK   ' : 'FALLO') + ' ' + txt); if (!cond) console.error('FALLO: ' + txt); };
+  const ok = (cond, txt) => { resultados.push((cond ? 'OK   ' : 'FALLO') + ' ' + txt); if (!cond) console.error('FALLO: ' + txt); else if (cfg.solo) console.log('· ' + txt); };
   const captura = async (n) => fs.writeFileSync(path.join(salida, n), (await win.webContents.capturePage()).toPNG());
   const mouse = (type, x, y, modifiers = []) => win.webContents.sendInputEvent({ type, x: Math.round(x), y: Math.round(y), button: 'left', clickCount: 1, modifiers });
 
@@ -26,6 +324,12 @@ async function correr(win, cfg) {
   for (let i = 0; i < 20 && ancho !== 480; i++) { ancho = await js("document.getElementById('previa').naturalWidth"); if (ancho !== 480) await dormir(100); }
   ok(ancho === 480, 'la vista previa recibe cuadros del motor (480x480)');
   ok((await js("document.getElementById('estadoTxt').textContent")).includes('enviando'), 'LCD (simulado) conectado y enviando');
+  if (cfg.solo) {
+    await { web: probarWeb, cambio: probarCambio, medios: probarMedios }[cfg.solo]({ js, ok, captura, salida, cfg });
+    console.log(resultados.join('\n'));
+    app.exit(resultados.some((r) => r.startsWith('FALLO')) ? 1 : 0);
+    return;
+  }
   // 0) Inicio: dashboard con el LCD en vivo y la galeria
   ok(!(await js("document.getElementById('vistaInicio').hidden")), 'Zmatrix abre en Inicio');
   const nDis = (await js('window.zm.listarDisenos()')).length;
@@ -156,6 +460,64 @@ async function correr(win, cfg) {
   await captura('03b-tamano.png');
   win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Z', modifiers: ['control'] }); await dormir(400);
   ok((await js(`window.__zm.diseno.elementos[${idx}].tam`)) === tam0, 'Ctrl+Z deshace el cambio de tamaño');
+
+  // 3b2) puntos de en medio: solo el ancho o solo el alto, y se quitan si no caben
+  {
+    const visibles = () => js("[...document.querySelectorAll('#caja .tir')].filter((t) => getComputedStyle(t).display !== 'none').map((t) => t.className.replace('tir ', '')).join()");
+    ok((await visibles()) === 'nw,ne,sw,se', 'un texto no lleva puntos de en medio');
+    const sel0 = await js('window.__zm.sel'), n0 = await js('window.__zm.diseno.elementos.length');
+    await js("[...document.querySelectorAll('.paleta button')].find((b) => b.textContent.includes('Panel')).click()"); await dormir(1300);
+    const yo = () => js('(() => { const e = window.__zm.diseno.elementos[window.__zm.sel]; return { x: e.x, y: e.y, ancho: e.ancho, alto: e.alto }; })()');
+    ok((await visibles()) === 'nw,ne,sw,se,n,s,w,e', 'un panel lleva los cuatro puntos de en medio');
+    await captura('03b2-puntos.png');
+    const tirar = async (cual, dx, dy) => {
+      const t = await js(`(() => { const b = document.querySelector('#caja .tir.${cual}').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`);
+      mouse('mouseDown', t.x, t.y); await dormir(60);
+      for (let k = 1; k <= 6; k++) { mouse('mouseMove', t.x + dx * k / 6, t.y + dy * k / 6); await dormir(25); }
+      mouse('mouseUp', t.x + dx, t.y + dy); await dormir(1200);
+    };
+    const a = await yo(); await tirar('e', 40, 25); const b = await yo();
+    ok(b.ancho > a.ancho + 10 && b.alto === a.alto && b.x === a.x && b.y === a.y, `el de la derecha cambia solo el ancho (${a.ancho}×${a.alto} → ${b.ancho}×${b.alto})`);
+    await tirar('n', 25, -40); const c = await yo();
+    ok(c.alto > b.alto + 10 && c.ancho === b.ancho && c.x === b.x && Math.abs(c.y + c.alto - b.y - b.alto) <= 1, `el de arriba cambia solo el alto y abajo no se mueve (→ ${c.ancho}×${c.alto})`);
+    // guias al cambiar el tamano: se deja a 3 px del borde de la pantalla y se pega; con Ctrl no
+    const guia = async (cual, dx, dy, mods, foto) => {
+      const t = await js(`(() => { const b = document.querySelector('#caja .tir.${cual}').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`);
+      mouse('mouseDown', t.x, t.y); await dormir(60);
+      for (let k = 1; k <= 6; k++) { mouse('mouseMove', t.x + dx * k / 6, t.y + dy * k / 6, mods); await dormir(25); }
+      const v = await js("({ v: !document.getElementById('guiaV').hidden, h: !document.getElementById('guiaH').hidden })");
+      if (foto) { await dormir(400); await captura(foto); }
+      mouse('mouseUp', t.x + dx, t.y + dy); await dormir(1200);
+      return { ...v, fin: await js("document.getElementById('guiaV').hidden && document.getElementById('guiaH').hidden") };
+    };
+    const falta = (480 - c.x - c.ancho) * esc; // se queda a 3 px
+    const g1 = await guia('e', falta - 3, 0, [], '03b5-guia.png'), h1 = await yo();
+    ok(g1.v && !g1.h && g1.fin && h1.x + h1.ancho === 480 && h1.alto === c.alto, 'al cambiar el ancho aparece la guía y se pega (' + (h1.x + h1.ancho) + ')');
+    win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Z', modifiers: ['control'] }); await dormir(1200);
+    const g2 = await guia('e', falta - 3, 0, ['control']), h2 = await yo();
+    ok(!g2.v && h2.x + h2.ancho < 480, 'con Ctrl no hay guías (' + (h2.x + h2.ancho) + ')');
+    win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Z', modifiers: ['control'] }); await dormir(1200);
+    const g3 = await guia('ne', falta - 3, -(c.y * esc) + 3, []), h3 = await yo();
+    ok(g3.v && g3.h && h3.x + h3.ancho === 480 && h3.y === 0, 'una esquina se pega a lo ancho y a lo alto a la vez');
+    win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Z', modifiers: ['control'] }); await dormir(1200);
+    await tirar('s', 0, -(c.alto - 20) * esc); const e = await yo();
+    ok(e.alto < 40 && (await visibles()) === 'nw,ne,sw,se,n,s', 'si queda muy bajito se quitan los de los lados (' + e.ancho + '×' + e.alto + ')');
+    await captura('03b3-puntos-bajito.png');
+    await tirar('se', -(e.ancho - 20) * esc, 0);
+    ok((await visibles()) === 'nw,ne,sw,se', 'y muy pequeño, solo las esquinas');
+    await captura('03b4-puntos-chico.png');
+    for (let k = 0; k < 5; k++) { win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Z', modifiers: ['control'] }); await dormir(300); }
+    ok((await js('window.__zm.diseno.elementos.length')) === n0, 'Ctrl+Z los deshace');
+    // un texto crece parejo: tambien se pega
+    await js(`window.__zmf.seleccionar(${sel0})`); await dormir(1200);
+    const lt = await js(`window.__zm.limites[${sel0}]`);
+    const t0 = await js(`JSON.stringify(window.__zm.diseno.elementos[${sel0}])`);
+    const g4 = await guia('se', 0, 0, []), metas = [];
+    ok(t0 === await js(`JSON.stringify(window.__zm.diseno.elementos[${sel0}])`), 'un clic en una esquina no cambia nada');
+    for (let k = 4; k < 60 && !metas.length; k += 4) { const r4 = await guia('se', k, k * lt.alto / lt.ancho, []); if (r4.v || r4.h) metas.push(k); win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Z', modifiers: ['control'] }); await dormir(900); }
+    ok(g4.fin && metas.length === 1, 'un texto también se pega a las guías al agrandarlo');
+    ok(t0 === await js(`JSON.stringify(window.__zm.diseno.elementos[${sel0}])`), 'y Ctrl+Z lo deja como estaba');
+  }
 
   // 3c) fuente y grosor propios del elemento
   const hayOrbitron = await js(`(() => { const s = [...document.querySelectorAll('#inspector select')].find(x => x.options[0] && x.options[0].text.startsWith('Del diseño (')); if (!s || ![...s.options].some(o => o.value === 'Orbitron')) return false; s.value = 'Orbitron'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
@@ -574,9 +936,9 @@ async function correr(win, cfg) {
     const tf = await js("document.getElementById('tFps').textContent");
     ok(tf.includes('/ 30 fps'), 'con música va a 30 fps (' + tf + ')');
     // las barras se mueven: dos cuadros de la vista previa distintos en la zona de las barras
-    const zona = `(() => { const c = document.createElement('canvas'); c.width = c.height = 480; const x = c.getContext('2d'); x.drawImage(document.getElementById('previa'), 0, 0, 480, 480); const d = x.getImageData(40, 300, 400, 140).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i + 1] > 120 ? 1 : 0; return s; })()`;
+    const zona = `(() => { const c = document.createElement('canvas'); c.width = c.height = 480; const x = c.getContext('2d'); x.drawImage(document.getElementById('previa'), 0, 0, 480, 480); const d = x.getImageData(40, 300, 400, 140).data; let s = 0, suma = 0; for (let i = 0; i < d.length; i += 4) { s += d[i + 1] > 120 ? 1 : 0; suma += d[i + 1]; } return [s, suma]; })()`; // suma: con las barras casi llenas la cuenta no cambia
     const z1 = await js(zona); await dormir(400); const z2 = await js(zona); await dormir(400); const z3 = await js(zona);
-    ok(z1 > 500 && (z1 !== z2 || z2 !== z3), `las barras reaccionan a la música (píxeles encendidos ${z1}, ${z2}, ${z3})`);
+    ok(z1[0] > 500 && (z1[1] !== z2[1] || z2[1] !== z3[1]), `las barras reaccionan a la música (${z1}, ${z2}, ${z3})`);
     await captura('10-musica-barras.png');
     // estilo circular: se ubica por su centro
     await js(`(() => { const s = [...document.querySelectorAll('#inspector select')].find(x => [...x.options].some(o => o.value === 'circular')); s.value = 'circular'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
@@ -647,6 +1009,7 @@ async function correr(win, cfg) {
   for (let i = 0; i < 40 && !est.includes('enviando'); i++) { await dormir(250); est = await js("document.getElementById('estadoTxt').textContent"); }
   ok(est.includes('enviando'), 'tras reiniciar, el LCD vuelve a recibir (' + est + ')');
   await captura('18-ajustes.png');
+  if (!cfg.sinWeb) { await probarWeb({ js, ok, captura, salida, cfg }); await probarCambio({ js, ok, captura, salida, cfg }); await probarMedios({ js, ok, salida, cfg }); }
   await js("document.getElementById('r-modoFps-ventanas').click()");
   await js("document.querySelector('#chips-excluir .chip-quitar').click()"); await dormir(100);
   await js("[...document.querySelectorAll('#ajPredeterminadas .enlace')].find(b => b.textContent.includes('Restaurar')).click()"); await dormir(100);

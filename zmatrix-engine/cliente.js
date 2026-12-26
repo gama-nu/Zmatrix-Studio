@@ -96,6 +96,10 @@ class ClienteMotor extends EventEmitter {
   recargarFondo() { this.mandar({ cmd: 'recargarFondo' }); }
   audio(datos) { this.mandar({ cmd: 'audio', audio: datos }); } // { bandas[64], onda[256], nivel, silencio }
   datos(d) { this.mandar({ cmd: 'datos', datos: d }); }
+  sensoresApp(d) { this.mandar({ cmd: 'sensoresApp', datos: d }); } // con diseno.sensores.origen = 'app'
+  pedir(que) { this.mandar({ cmd: 'pedir', que }); } // { clima, medios }: leerlos aunque el diseno no los use
+  entorno() { return this.consultar('entorno'); } // { clima: {...}, cancion: { titulo, ..., progreso, portada: marca } | null }
+  portada() { return this.consultar('portada'); } // la imagen (Buffer) de la portada
   cuadroExterno(rgba) { this.mandar({ cmd: 'cuadro', rgba }); }
   limites() { return this.consultar('limites'); }
   // recorte PNG (base64) de un elemento con fondo transparente: { png, x, y, ancho, alto }
@@ -103,6 +107,8 @@ class ClienteMotor extends EventEmitter {
   // JPEG (base64) de tam x tam de cualquier diseno, sin tocar el LCD (galeria)
   iconos() { return this.consultar('iconos'); } // vistas previas de los iconos para el selector
   miniatura(diseno, tam = 240) { return this.consultar('miniatura', { diseno, tam }); }
+  // el diseno con otra forma: ver formas.js. modo: 'auto' | 'entero'
+  forma(diseno, forma, modo) { return this.consultar('forma', { diseno, forma, modo }); }
   ocultarPrevia(indices) { this.mandar({ cmd: 'ocultarPrevia', indice: indices == null ? null : indices }); } // uno o una lista
   sensores() { return this.consultar('sensores'); }
   listaSensores() { return this.consultar('listaSensores'); }

@@ -12,6 +12,7 @@
  * se dibujan una vez en lienzos pequenos y luego solo se pegan.
  */
 const { createCanvas } = require('@napi-rs/canvas');
+const { describirClima } = require('./icono-clima');
 
 const CONDICIONES = ['sol', 'parcial', 'nube', 'niebla', 'llovizna', 'lluvia', 'nieve', 'tormenta'];
 
@@ -318,7 +319,6 @@ class EscenaClima {
 
 // condicion y dia/noche a mostrar: lo que pide el elemento o lo que dice el clima real
 function condicionEscena(e, datos, ahora = new Date()) {
-  const { describirClima } = require('./clima');
   let cond = e.condicion && e.condicion !== 'auto' && CONDICIONES.includes(e.condicion) ? e.condicion : null;
   if (!cond) cond = datos && datos.climaCodigo != null ? describirClima(datos.climaCodigo, datos.climaDia).icono : 'parcial';
   let noche;

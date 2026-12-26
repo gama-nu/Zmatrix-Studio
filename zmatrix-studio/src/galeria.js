@@ -99,17 +99,18 @@ function renombrar(orden, viejo, nuevo) {
 function renombrarReferencias(config, viejo, nuevo) {
   let n = 0;
   const cambiar = (obj, k) => { if (obj && obj[k] === viejo) { obj[k] = nuevo; n++; } };
+  const enCambio = ({ auto, carruseles }) => {
+    if (auto) {
+      cambiar(auto, 'predeterminado');
+      for (const r of auto.reglas || []) cambiar(r, 'diseno');
+    }
+    for (const c of carruseles || []) c.disenos = (c.disenos || []).map((d) => (d === viejo ? (n++, nuevo) : d));
+  };
+  const enAjustes = (a) => { cambiar(a.alertas, 'diseno'); cambiar(a.resumen, 'diseno'); };
   cambiar(config, 'ultimoDiseno');
-  if (config.auto) {
-    cambiar(config.auto, 'predeterminado');
-    for (const r of config.auto.reglas || []) cambiar(r, 'diseno');
-  }
-  for (const c of config.carruseles || []) {
-    c.disenos = (c.disenos || []).map((d) => (d === viejo ? (n++, nuevo) : d));
-  }
-  const a = config.ajustes || {};
-  cambiar(a.alertas, 'diseno');
-  cambiar(a.resumen, 'diseno');
+  enCambio(config);
+  enAjustes(config.ajustes || {});
+  for (const d of config.dispositivos || []) { enCambio(d.cambio || {}); enAjustes(d.ajustes || {}); }
   return n;
 }
 

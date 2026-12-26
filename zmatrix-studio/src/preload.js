@@ -2,10 +2,10 @@
 // Puente seguro: la ventana solo puede usar estas funciones (sin acceso directo a archivos ni USB)
 const { contextBridge, ipcRenderer } = require('electron');
 
-const EVENTOS = ['cuadro', 'estado', 'stats', 'modo', 'error', 'faltan', 'optimizar', 'bandeja:abrir', 'bandeja:lcd', 'audio', 'auto:estado', 'auto:config', 'motor:reiniciado', 'carrusel:estado', 'pantalla:estado', 'actualizacion:estado', 'biblioteca:progreso', 'biblioteca:reemplazo'];
+const EVENTOS = ['cuadro', 'estado', 'stats', 'modo', 'error', 'faltan', 'optimizar', 'bandeja:abrir', 'bandeja:lcd', 'audio', 'auto:estado', 'auto:config', 'motor:reiniciado', 'carrusel:estado', 'pantalla:estado', 'actualizacion:estado', 'dispositivos', 'biblioteca:progreso', 'biblioteca:reemplazo'];
 
 contextBridge.exposeInMainWorld('zm', {
-  listarDisenos: () => ipcRenderer.invoke('disenos:listar'),
+  listarDisenos: (id) => ipcRenderer.invoke('disenos:listar', id),
   abrirDiseno: (nombre, opc) => ipcRenderer.invoke('disenos:abrir', nombre, opc || {}),
   guardarDiseno: (nombre, diseno) => ipcRenderer.invoke('disenos:guardar', nombre, diseno),
   existeDiseno: (nombre) => ipcRenderer.invoke('disenos:existe', nombre),
@@ -19,19 +19,35 @@ contextBridge.exposeInMainWorld('zm', {
   copiarDiseno: (nombre) => ipcRenderer.invoke('disenos:copiar', nombre),
   renombrarDiseno: (viejo, nuevo) => ipcRenderer.invoke('disenos:renombrar', viejo, nuevo),
   iconos: () => ipcRenderer.invoke('motor:iconos'),
-  miniatura: (nombre) => ipcRenderer.invoke('disenos:miniatura', nombre),
+  miniatura: (nombre, id) => ipcRenderer.invoke('disenos:miniatura', nombre, id),
   leerGaleria: () => ipcRenderer.invoke('galeria:leer'),
   listarProcesos: () => ipcRenderer.invoke('procesos:listar'),
   guardarGaleria: (orden) => ipcRenderer.invoke('galeria:guardar', orden),
   leerAjustes: () => ipcRenderer.invoke('ajustes:leer'),
   guardarAjustes: (a) => ipcRenderer.invoke('ajustes:guardar', a),
+  leerWeb: () => ipcRenderer.invoke('web:leer'),
+  guardarWeb: (cambio) => ipcRenderer.invoke('web:guardar', cambio),
+  leerDispositivos: () => ipcRenderer.invoke('dispositivos:leer'),
+  elegirDispositivo: (id) => ipcRenderer.invoke('dispositivos:elegir', id),
+  editarDispositivo: (id, cambio) => ipcRenderer.invoke('dispositivos:editar', id, cambio),
+  // transicion, alertas, resumen, noche o apagado de un dispositivo; valor null: como el principal
+  ajusteDispositivo: (id, clave, valor) => ipcRenderer.invoke('dispositivos:ajuste', id, clave, valor),
+  // que diseno ve cada uno: 'principal' | 'seguir' | 'propio' | 'original' | 'todos' | 'olvidar'
+  ponerOrientacion: (o) => ipcRenderer.invoke('dispositivos:orientacion', o),
+  ponerForma: (modo) => ipcRenderer.invoke('dispositivos:forma', modo),
+  accionDispositivo: (accion, id) => ipcRenderer.invoke('dispositivos:' + accion, id),
+  disenoABiblioteca: (nombre) => ipcRenderer.invoke('dispositivos:aBiblioteca', nombre),
+  copiarDisenoA: (nombre, id) => ipcRenderer.invoke('dispositivos:copiarDiseno', nombre, id),
+  quitarDisenoDe: (nombre) => ipcRenderer.invoke('dispositivos:quitarDiseno', nombre),
+  unirDispositivos: (id, conservar) => ipcRenderer.invoke('dispositivos:unir', id, conservar),
+  copiarTexto: (t) => ipcRenderer.invoke('app:copiarTexto', t),
   guardarAuto: (a) => ipcRenderer.invoke('auto:guardar', a),
   inicioWindows: (activo) => ipcRenderer.invoke('ajustes:inicioWindows', activo),
   diagnostico: () => ipcRenderer.invoke('app:diagnostico'),
   leerCarruseles: () => ipcRenderer.invoke('carruseles:leer'),
   guardarCarruseles: (lista) => ipcRenderer.invoke('carruseles:guardar', lista),
   activarCarrusel: (id) => ipcRenderer.invoke('carruseles:activar', id),
-  probarTransicion: (tr, candidatos) => ipcRenderer.invoke('transicion:probar', tr, candidatos),
+  probarTransicion: (tr, candidatos, id) => ipcRenderer.invoke('transicion:probar', tr, candidatos, id),
   buscarCiudad: (texto) => ipcRenderer.invoke('clima:buscar', texto),
   exportarPaquete: (nombre) => ipcRenderer.invoke('paquete:exportar', nombre),
   importarPaquete: (ruta) => ipcRenderer.invoke('paquete:importar', ruta),

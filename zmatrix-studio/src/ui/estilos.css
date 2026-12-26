@@ -68,11 +68,14 @@ select.control { padding-right: 28px; }
 .herramientas { height: 42px; display: flex; align-items: center; gap: 10px; padding: 0 16px; font-size: 12px; }
 .escenario { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; min-width: 0; overflow: hidden; }
 .bisel { padding: 14px; border-radius: 26px; background: #15171C; border: 1px solid #2A2E36; box-shadow: 0 30px 80px rgba(0,0,0,.55); }
-.lcd { position: relative; width: var(--lado, 576px); height: var(--lado, 576px); border-radius: 12px; overflow: hidden; background: #000; cursor: default; user-select: none; }
+.lcd { position: relative; width: 576px; height: 576px; border-radius: 12px; overflow: hidden; background: #000; cursor: default; user-select: none; }
 .lcd img { width: 100%; height: 100%; max-width: none; display: block; pointer-events: none; }
 .caja { position: absolute; border: 1.5px solid var(--acento); pointer-events: none; }
 .tir { position: absolute; width: 9px; height: 9px; background: var(--fondo); border: 1.5px solid var(--acento); border-radius: 2px; }
 .tir.nw { left: -6px; top: -6px; } .tir.ne { right: -6px; top: -6px; } .tir.sw { left: -6px; bottom: -6px; } .tir.se { right: -6px; bottom: -6px; }
+.tir.n, .tir.s { left: calc(50% - 5px); cursor: ns-resize; display: none; } .tir.w, .tir.e { top: calc(50% - 5px); cursor: ew-resize; display: none; }
+.tir.n { top: -6px; } .tir.s { bottom: -6px; } .tir.w { left: -6px; } .tir.e { right: -6px; }
+.caja.lados-x .tir.w, .caja.lados-x .tir.e, .caja.lados-y .tir.n, .caja.lados-y .tir.s { display: block; }
 .caja-txt { position: absolute; left: -2px; bottom: calc(100% + 6px); padding: 2px 7px; border-radius: 4px; background: var(--acento); color: var(--sobre-acento); font-size: 11px; font-weight: 600; white-space: nowrap; }
 .caja.abajo .caja-txt { bottom: auto; top: calc(100% + 6px); }
 .guia { position: absolute; background: var(--acento); opacity: .7; pointer-events: none; }
@@ -196,11 +199,18 @@ body:not([data-vista="editor"]) .solo-editor, body:not([data-vista="editor"]) #s
 /* ---------- Inicio ---------- */
 .inicio-rejilla { display: grid; grid-template-columns: minmax(420px, 1.05fr) minmax(420px, 1fr); gap: 18px; margin-bottom: 18px; }
 .ahora-cuerpo { display: flex; gap: 18px; align-items: flex-start; }
+.barra-forma { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.barra-forma .segmentos button { padding: 0 12px; height: 24px; }
+.barra-forma .control { height: 28px; padding: 0 10px; font-size: 12px; white-space: nowrap; }
+.barra-forma .estado-forma { white-space: nowrap; }
 .mini-lcd { width: 240px; height: 240px; flex-shrink: 0; border-radius: 16px; padding: 8px; background: #050608; border: 1px solid var(--borde2); box-shadow: 0 12px 30px rgba(0,0,0,.45); }
 .mini-lcd img { width: 100%; height: 100%; display: block; border-radius: 10px; background: #000; }
 .ahora-info { display: flex; flex-direction: column; gap: 10px; min-width: 0; flex: 1; }
 .ahora-nombre { font: 700 22px Saira, var(--ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ahora-motivo { font-size: 12px; }
+.sin-ciudad { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sin-ciudad .nota { flex: 1 1 180px; color: var(--ambar); }
+#ahoraClima:empty { display: none; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .fila-botones { display: flex; flex-wrap: wrap; gap: 8px; }
 .interruptor.solo { min-height: 0; }
@@ -225,8 +235,8 @@ body:not([data-vista="editor"]) .solo-editor, body:not([data-vista="editor"]) #s
 .regla-orden .icono { width: 26px; height: 26px; }
 .icono.peligro:hover { color: var(--rojo); }
 .galeria .tarjetas { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 14px; }
-.tarjeta-diseno { border-radius: 12px; background: var(--panel); border: 1px solid var(--borde); overflow: hidden; display: flex; flex-direction: column; }
-.tarjeta-diseno.actual { border-color: var(--acento); box-shadow: 0 0 0 1px var(--acento); }
+.tarjeta-diseno, .tarjeta-mia { border-radius: 12px; background: var(--panel); border: 1px solid var(--borde); overflow: hidden; display: flex; flex-direction: column; }
+.tarjeta-diseno.actual, .tarjeta-mia.actual { border-color: var(--acento); box-shadow: 0 0 0 1px var(--acento); }
 .mini-boton { all: unset; cursor: pointer; display: block; position: relative; z-index: 1; width: 100%; height: 100%; }
 .mini-boton:focus-visible { outline: 2px solid var(--acento); outline-offset: -2px; }
 .mini-marco { position: relative; aspect-ratio: 1; background: #050608; }
@@ -243,7 +253,7 @@ body:not([data-vista="editor"]) .solo-editor, body:not([data-vista="editor"]) #s
 .tarjeta-pie { display: flex; align-items: center; padding: 9px 12px; }
 .tarjeta-nombre { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .tarjeta-acciones { position: absolute; z-index: 3; right: 8px; bottom: 8px; display: flex; gap: 4px; opacity: 0; transition: opacity .12s; }
-.tarjeta-diseno:hover .tarjeta-acciones, .tarjeta-acciones:focus-within { opacity: 1; }
+.tarjeta-diseno:hover .tarjeta-acciones, .tarjeta-mia:hover .tarjeta-acciones, .tarjeta-acciones:focus-within { opacity: 1; }
 .tarjeta-acciones .icono { width: 30px; height: 30px; font-size: 13px; background: rgba(11,12,15,.88); border: 1px solid var(--borde2); border-radius: 8px; }
 .tarjeta-acciones .icono:hover { border-color: var(--acento); }
 @media (hover: none) { .tarjeta-acciones { opacity: 1; } }
@@ -265,6 +275,13 @@ button.grupo-nombre:hover, button.grupo-nombre:focus-visible { background: var(-
 .grupo-cab:hover .icono.peligro, .grupo-cab .icono.peligro:focus-visible { opacity: 1; }
 .grupo-vacio { grid-column: 1 / -1; min-height: 80px; display: grid; place-items: center; border: 1.5px dashed var(--borde2); border-radius: 12px; }
 .tarjeta-diseno[draggable="true"] { cursor: grab; }
+.tarjeta-mia .mini-marco { overflow: hidden; }
+.tarjeta-mia .mini-boton { position: absolute; inset: 0; }
+.tarjeta-mia .mini-marco img { object-fit: contain; }
+#mios { margin-bottom: 22px; }
+.tarjeta-mia .tarjeta-pie { justify-content: space-between; gap: 8px; }
+.estado-mio { font-size: 10px; white-space: nowrap; color: var(--tenue); }
+.estado-mio.editado, .estado-mio.solo { color: var(--acento); }
 .tarjeta-diseno.arrastrando, .gal-grupo.arrastrando { opacity: .35; }
 .tarjeta-diseno.soltar-antes { box-shadow: -4px 0 0 0 var(--acento); }
 .tarjeta-diseno.soltar-despues { box-shadow: 4px 0 0 0 var(--acento); }
@@ -407,6 +424,18 @@ kbd { display: inline-block; min-width: 22px; padding: 2px 7px; border-radius: 6
 /* Ajustes y Ayuda: columnas que se llenan de arriba abajo, sin huecos entre tarjetas de distinto alto */
 .ajustes-rejilla, .ayuda-rejilla { display: block; columns: 3 400px; column-gap: 18px; }
 .ajustes-rejilla > .tarjeta, .ayuda-rejilla > .tarjeta { break-inside: avoid; display: block; width: 100%; margin: 0 0 18px; }
+/* «Cambio automático y avisos»: un bloque aparte, con el dispositivo que se configura */
+.cambio { margin-bottom: 18px; padding: 16px 18px 18px; border: 1px solid var(--borde2); border-radius: 14px; }
+.cambio-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.cambio-cab h2 { margin: 0; }
+.cambio-cab .campo { min-width: 280px; }
+.cambio > .nota { margin: 8px 0 0; }
+.cambio-rejilla { columns: 3 400px; column-gap: 18px; margin-top: 14px; }
+.cambio-rejilla > .tarjeta { break-inside: avoid; display: block; width: 100%; margin: 0 0 18px; }
+.cambio-rejilla .segmentos { margin-top: 10px; }
+.cambio-rejilla .fila-botones { margin-top: 10px; }
+.grupo-ajuste { border: 0; margin: 10px 0 0; padding: 0; min-width: 0; }
+.grupo-ajuste:disabled { opacity: 0.45; }
 /* Transicion (Inicio → Cambio automático) */
 .fila-transicion { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 12px; }
 .chips-trans { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -474,3 +503,31 @@ details.predeterminadas .chips-exe { margin-top: 6px; max-height: 180px; overflo
 .medio-campos { flex: 1; min-width: 260px; display: flex; flex-direction: column; gap: 10px; }
 .progreso { height: 8px; border-radius: 4px; background: var(--sup); border: 1px solid var(--borde2); overflow: hidden; }
 .progreso-lleno { height: 100%; width: 0; background: var(--acento); transition: width .2s; }
+
+/* Ajustes: pantallas web */
+.web-cuerpo { display: flex; flex-direction: column; gap: 10px; }
+.web-acceso { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.web-qr { width: 148px; height: 148px; border-radius: 8px; image-rendering: pixelated; }
+.web-dir { font-size: 17px; user-select: text; }
+
+/* dispositivos: menu de arriba y lista de Ajustes */
+.disp-menu { flex-shrink: 1; min-width: 0; }
+button.pildora { cursor: pointer; font-family: inherit; max-width: 100%; }
+button.pildora:hover, button.pildora[aria-expanded="true"] { border-color: var(--borde2); color: var(--texto); }
+.mas-disp { font: 11px var(--mono); color: var(--acento); }
+.disp-menu .menu { left: 50%; transform: translateX(-50%); width: 320px; max-height: min(560px, calc(100vh - 80px)); overflow-y: auto; }
+.menu-titulo { padding: 6px 10px; font-size: 12px; }
+.menu .disp-op { display: flex; gap: 10px; white-space: normal; }
+.disp-op .punto { margin-top: 5px; }
+.disp-op[aria-checked="true"] { background: var(--acento-fondo); }
+.disp-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; white-space: normal; font-size: 12px; }
+.disp-txt strong { font-size: 13px; font-weight: 600; }
+.hover-disp { position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 19; display: none; flex-direction: column; gap: 6px; padding: 10px 14px; border-radius: 10px; background: var(--panel); border: 1px solid var(--borde2); box-shadow: 0 12px 32px rgba(0,0,0,.5); font-size: 12px; white-space: nowrap; pointer-events: none; }
+.pildora:hover + .hover-disp { display: flex; }
+.pildora[aria-expanded="true"] + .hover-disp { display: none; }
+.hover-fila { display: flex; align-items: center; gap: 8px; }
+.esperando-previa #previa, .esperando-previa #previaInicio { opacity: .15; }
+.disp-lista { display: flex; flex-direction: column; gap: 10px; }
+.disp-tarjeta { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 10px; background: var(--sup2); border: 1px solid var(--borde); font-size: 12px; }
+.disp-cab { display: flex; align-items: center; gap: 10px; }
+.disp-nombre { flex: 1; min-width: 0; cursor: text; font-weight: 600; }

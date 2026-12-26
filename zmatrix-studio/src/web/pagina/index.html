@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
+<title>Zmatrix</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="estilos.css?v=%PAGINA%">
+</head>
+<body>
+<div id="vista">
+<canvas id="alrededor" width="24" height="24"></canvas>
+<div id="escena">
+  <div id="fondo"></div>
+  <div id="lienzo"></div>
+  <canvas id="recibido" width="480" height="480" hidden></canvas>
+</div>
+</div>
+<div id="videos"></div>
+<canvas id="foto" hidden></canvas>
+<div id="noche" hidden></div>
+<div id="aviso" hidden></div>
+<button id="toque" type="button" hidden><span>Toca la pantalla para iniciar el video</span></button>
+<button id="completa" hidden>Pantalla completa</button>
+<form id="pin" hidden>
+  <label for="pinTexto">Escribe el PIN de Zmatrix</label>
+  <input id="pinTexto" type="tel" autocomplete="off" maxlength="8">
+  <button type="submit">Entrar</button>
+  <p id="pinError"></p>
+</form>
+<script>window.ZM_PAGINA = '%PAGINA%';</script>
+<script src="piezas.js?v=%PAGINA%"></script>
+<script src="dibujo.js?v=%PAGINA%"></script>
+<script src="app.js?v=%PAGINA%"></script>
+</body>
+</html>

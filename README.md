@@ -66,8 +66,18 @@ Las actualizaciones llegan solas (puedes apagarlas en Ajustes). Tus diseños, me
 - **Gráficas** del último minuto y medio, **arcos**, **barras**, **iconos** animados y **paneles** con imagen o video dentro.
 - **Brillo y rotación** (0°, 90°, 180°, 270°) del LCD.
 
+### Pantallas web
+- Usa un **teléfono, tablet o tele** de tu red como otra pantalla de monitoreo: enciéndelo en Ajustes → «Pantallas web»,
+  escanea el código QR y listo. No hay que instalar nada en el otro equipo y funciona hasta en navegadores viejos.
+- Es de **solo lectura**: desde ahí no se puede cambiar nada de la PC. Solo entra tu red local y puedes ponerle un PIN.
+- Cada dispositivo puede mostrar **lo mismo que el principal o su propio diseño**, con su versión **vertical y horizontal**
+  (se acomoda sola y la puedes editar), y tener sus propios carruseles, reglas, alertas y modo noche.
+- Zmatrix **recuerda** cada dispositivo y su configuración para cuando vuelva a conectarse.
+- El diseño se dibuja en el otro equipo, no en la PC.
+
 ### Editor por capas
-- **Arrastrar y soltar** con guías magnéticas, flechas para mover de a 1 px y esquinas para cambiar el tamaño.
+- **Arrastrar y soltar** con guías magnéticas, flechas para mover de a 1 px, y esquinas y puntos de en medio para
+  cambiar el tamaño, también con guías.
 - **Capas:** reordenar, ocultar, **bloquear** y **agrupar** elementos; seleccionar varios con un recuadro.
 - **Deshacer y rehacer** hasta 500 pasos, **copiar y pegar** elementos y **copiar el estilo** de uno a otro;
   Alt + arrastrar duplica.

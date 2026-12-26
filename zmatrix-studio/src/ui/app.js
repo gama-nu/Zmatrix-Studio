@@ -1,26 +1,33 @@
 // Zmatrix Studio — editor (ventana). Habla con el motor solo a través de window.zm (preload.js).
+import { iniciarDispositivos, pintarPildora, pintarForma } from './dispositivos.js';
 import { ESQUEMA, ESQUEMA_DISENO, NUEVOS, PALETA, TIPOS, METRICAS, F, nombreCapa, etiquetaMetrica } from './esquema.js';
-import { iniciarInicio, mostrarInicio, alAbrir } from './inicio.js';
-import { iniciarAjustes, mostrarAjustes } from './ajustes.js';
+import { iniciarInicio, mostrarInicio, alAbrir, pintarMios } from './inicio.js';
+import { iniciarAjustes, mostrarAjustes, alCambiarDispositivos } from './ajustes.js';
 import { iniciarAyuda, mostrarAyuda } from './ayuda.js';
 import { iniciarMedios, mostrarMedios, elegirDeBiblioteca, alProgreso as progresoMedio } from './medios.js';
 import { aplicarColor } from './tema.js';
 
 const $ = (id) => document.getElementById(id);
-// Escala real de la vista previa (px de pantalla por px del LCD). Se mide, no se supone: depende del
+// Medidas del lienzo: 480x480 en el LCD; en los navegadores, la forma de su pantalla (el lado corto mide 480)
+const lienzo = () => (E.diseno && E.diseno.lienzo) || { ancho: 480, alto: 480 };
+// Escala real de la vista previa (px de pantalla por px del lienzo). Se mide, no se supone: depende del
 // tamano de la ventana y del escalado de Windows.
 let ESCALA = 576 / 480;
 function ajustarLcd() {
   const esc = document.querySelector('.escenario');
   if (!esc) return;
-  const disp = Math.min(esc.clientWidth, esc.clientHeight) - 2 * 14 - 2 - 24; // bisel + borde + aire
-  const lado = Math.max(240, Math.min(720, Math.floor(disp / 48) * 48)); // multiplo de 48: escala limpia
-  document.getElementById('lcd').style.setProperty('--lado', lado + 'px');
+  const aire = 2 * 14 + 2 + 24, L = lienzo(); // bisel + borde + aire
+  // en pasos de 10 % (5 % si no es cuadrado): escala limpia
+  const paso = L.ancho === L.alto ? 0.1 : 0.05;
+  const k = Math.max(0.3, Math.min(1.5, Math.floor(Math.min((esc.clientWidth - aire) / L.ancho, (esc.clientHeight - aire) / L.alto) / paso + 1e-6) * paso));
+  const lcd = document.getElementById('lcd');
+  lcd.style.width = L.ancho * k + 'px'; lcd.style.height = L.alto * k + 'px';
+  document.getElementById('tamLienzo').textContent = `${L.ancho} × ${L.alto}`;
   medirEscala();
 }
 function medirEscala() {
   const w = document.getElementById('lcd').getBoundingClientRect().width;
-  if (w > 0) ESCALA = w / 480;
+  if (w > 0) ESCALA = w / lienzo().ancho;
   if (typeof pintarCaja === 'function' && E.diseno) pintarCaja();
 }
 const clonar = (o) => JSON.parse(JSON.stringify(o));
@@ -243,7 +250,9 @@ function editar(objetivo, ruta, valor, opc = {}) {
 function campoNum(obj, objetivo, f) {
   const id = nuevoId();
   const v = leer(obj, f.k);
-  const inp = el('input', { id, type: 'number', step: f.paso || 1, min: f.min, max: f.max, value: v ?? f.def ?? '' });
+  // en el esquema, 480 es «todo el lienzo»
+  const L = lienzo(), def = f.def === 480 ? L[f.k] : f.def === 240 ? L[f.k === 'y' ? 'alto' : 'ancho'] / 2 : f.def;
+  const inp = el('input', { id, type: 'number', step: f.paso || 1, min: f.min, max: f.max === 480 ? Math.max(L.ancho, L.alto) : f.max, value: v ?? def ?? '' });
   inp.oninput = () => { if (inp.value === '' || isNaN(+inp.value)) return; editar(objetivo, f.k, +inp.value, { campo: id }); };
   inp.onchange = () => { campoConHistorial = null; };
   return el('label', { class: 'campo' + (f.ancho ? ' ancho' : ''), for: id }, el('span', {}, f.etq), inp);
@@ -269,7 +278,7 @@ function campoSelect(obj, objetivo, f, opciones) {
     if (nv === '' && !f.num) nv = undefined; // "del diseno" / "por defecto": se quita la propiedad
     if (f.alCambiar && objetivo !== 'diseno') {
       // el cambio arrastra otros (p. ej. musica circular usa el centro, las demas la esquina)
-      cambiar((d) => { const e = d.elementos[E.sel]; const viejo = leer(e, f.k); escribir(e, f.k, nv); f.alCambiar(e, viejo, E.limites[E.sel]); }, { render: 'todo' });
+      cambiar((d) => { const e = d.elementos[E.sel]; const viejo = leer(e, f.k); escribir(e, f.k, nv); f.alCambiar(e, viejo, E.limites[E.sel], lienzo()); }, { render: 'todo' });
     } else editar(objetivo, f.k, nv, { render: 'todo' });
     campoConHistorial = null;
   };
@@ -653,6 +662,7 @@ function construirCampo(obj, objetivo, f) {
   }
 }
 
+const SOLO_LCD = new Set(['Pantalla', 'Fluidez', 'Modo juego']);
 function pintarInspector() {
   const cont = $('inspector');
   cont.textContent = '';
@@ -661,6 +671,7 @@ function pintarInspector() {
     const d = E.diseno;
     cont.append(el('div', {}, el('div', { class: 'ins-tipo' }, 'Diseño'), el('h2', { class: 'ins-nombre' }, E.nombre)));
     for (const [titulo, campos] of ESQUEMA_DISENO) {
+      if (d.lienzo && SOLO_LCD.has(titulo)) continue; // el navegador no los usa
       cont.append(el('section', { class: 'seccion' }, el('span', { class: 'etq' }, titulo.toUpperCase()),
         el('div', { class: 'rejilla' }, campos.map((f) => construirCampo(d, 'diseno', f)))));
     }
@@ -764,7 +775,7 @@ function distribuir(eje) {
   for (const k of orden) { destino[k] = cursor; cursor += ls[k][tam] + hueco; }
   moverSeleccion((l, _g, k) => (eje === 'x' ? [destino[k] - l.x, 0] : [0, destino[k] - l.y]));
 }
-function centrarGrupo() { moverSeleccion((l, g) => [240 - (g.x + g.ancho / 2), 240 - (g.y + g.alto / 2)]); }
+function centrarGrupo() { const L = lienzo(); moverSeleccion((l, g) => [L.ancho / 2 - (g.x + g.ancho / 2), L.alto / 2 - (g.y + g.alto / 2)]); }
 
 /* ---------- copiar y pegar estilo ----------
  * Copiar guarda TODAS las propiedades del elemento (las que no tiene, tambien: asi el destino queda igual).
@@ -876,7 +887,10 @@ function seccionEstilo(cont, grupo = false) {
 
 /* ---------- acciones sobre elementos ---------- */
 function agregar(tipo, extra) {
-  const nuevo = NUEVOS[tipo](extra);
+  const nuevo = NUEVOS[tipo](extra), L = lienzo();
+  // vienen para 480x480: al centro del lienzo, o a todo lo ancho y alto
+  if (tipo === 'escena') Object.assign(nuevo, { ancho: L.ancho, alto: L.alto });
+  else if (nuevo.x1 != null || nuevo.x != null) desplazar(nuevo, (L.ancho - 480) / 2, (L.alto - 480) / 2);
   // los textos nuevos siguen la fuente del diseno; si el diseno no tiene, usan la de Zmatrix
   if (['hora', 'valor', 'texto'].includes(tipo) && !E.diseno.fuente) nuevo.fuente = F;
   cambiar((d) => {
@@ -978,6 +992,7 @@ function mostrarCuadro(jpeg, sin) {
 }
 function siguienteCuadro() {
   if (!cuadroPendiente) return;
+  document.body.classList.remove('esperando-previa');
   const { jpeg, sin } = cuadroPendiente;
   cuadroPendiente = null;
   decodificando = true;
@@ -1044,6 +1059,9 @@ function pintarCaja() {
   ponerCaja(caja, b, 3); // margen para que la caja no tape el contenido
   caja.classList.toggle('abajo', b.y * ESCALA < 30);
   caja.classList.toggle('grupo', E.sel === 'grupo');
+  const lados = E.arrastre && E.arrastre.lados ? E.arrastre.lados : ladosVisibles(b); // mientras se arrastra no aparecen ni se quitan
+  caja.classList.toggle('lados-x', lados.x);
+  caja.classList.toggle('lados-y', lados.y);
   $('cajaTxt').textContent = E.sel === 'grupo' ? `${E.grupo.length} elementos` : nombreCapa(E.diseno.elementos[E.sel]);
   if (E.sel === 'grupo') {
     const idx = E.arrastre && E.arrastre.indices ? E.arrastre.indices : E.grupo;
@@ -1060,18 +1078,18 @@ function pintarCaja() {
 
 function puntoLcd(ev) {
   const r = $('lcd').getBoundingClientRect();
-  if (r.width > 0) ESCALA = r.width / 480;
+  if (r.width > 0) ESCALA = r.width / lienzo().ancho;
   return { x: (ev.clientX - r.left) / ESCALA, y: (ev.clientY - r.top) / ESCALA };
 }
 // Se puede elegir con el raton (los fondos animados a pantalla completa y lo oculto, solo desde las capas)
 function seleccionable(i, permitirOculto = false) {
-  const l = E.limites[i], e = E.diseno.elementos[i];
+  const l = E.limites[i], e = E.diseno.elementos[i], { ancho: W, alto: H } = lienzo();
   if (!l || !e || e.activo === false) return false;
   if (e.bloqueado) return false; // bloqueado: solo desde la lista de capas
   if (l.visible === false && !permitirOculto) return false; // oculto ahora por su condicion
-  if ((e.tipo === 'particulas' || e.tipo === 'escena') && !(e.ancho && e.ancho < 480)) return false;
-  if (e.tipo === 'musica' && ['tunel', 'synthwave', 'plasma'].includes(e.estilo) && !((e.ancho || 480) < 480)) return false;
-  if (e.tipo === 'musica' && !['circular', 'anillos', 'espiral'].includes(e.estilo) && (e.ancho || 0) >= 480 && (e.alto || 0) >= 400) return false;
+  if ((e.tipo === 'particulas' || e.tipo === 'escena') && !(e.ancho && e.ancho < W)) return false;
+  if (e.tipo === 'musica' && ['tunel', 'synthwave', 'plasma'].includes(e.estilo) && !((e.ancho || W) < W)) return false;
+  if (e.tipo === 'musica' && !['circular', 'anillos', 'espiral'].includes(e.estilo) && (e.ancho || 0) >= W && (e.alto || 0) >= H * 0.83) return false;
   if (e.tipo === 'musica' && (e.estilo === 'anillos' || e.estilo === 'espiral') && (e.radio || 220) >= 180) return false;
   return true;
 }
@@ -1089,8 +1107,23 @@ function bajoPuntero(p) {
 const dentro = (p, b) => b && p.x >= b.x && p.x <= b.x + b.ancho && p.y >= b.y && p.y <= b.y + b.alto;
 const tocan = (a, b) => a.x < b.x + b.ancho && a.x + a.ancho > b.x && a.y < b.y + b.alto && a.y + a.alto > b.y;
 
-/* --- tiradores: cambiar tamano desde una esquina, la esquina opuesta queda fija --- */
+/*
+ * --- tiradores: cambiar tamano desde una esquina o desde la mitad de un lado; lo de enfrente queda fijo ---
+ * Los de en medio cambian solo el ancho o solo el alto.
+ */
 const ESQUINAS = { nw: [0, 0], ne: [1, 0], sw: [0, 1], se: [1, 1] };
+const LADOS = { n: [0.5, 0], s: [0.5, 1], w: [0, 0.5], e: [1, 0.5] };
+const CURSOR = { nw: 'nwse', se: 'nwse', ne: 'nesw', sw: 'nesw', n: 'ns', s: 'ns', w: 'ew', e: 'ew' };
+const SITIO_LADO = 56; // px en pantalla que debe medir un lado para que el punto de en medio no se encime con los de las esquinas
+// Que puntos de en medio se muestran: x = izquierda y derecha (ancho), y = arriba y abajo (alto)
+function ladosVisibles(b) {
+  const e = E.sel === 'grupo' ? null : E.diseno.elementos[E.sel], cabe = { x: b.alto * ESCALA >= SITIO_LADO, y: b.ancho * ESCALA >= SITIO_LADO };
+  if (!e || e.bloqueado) return { x: false, y: false };
+  if (e.tipo === 'cancion') return { x: cabe.x && !!e.ancho, y: false }; // su ancho es hasta donde llega el texto antes de desplazarse
+  if (PROPORCIONAL.has(e.tipo) || musicaRedonda(e)) return { x: false, y: false };
+  if (e.tipo === 'linea') return { x: cabe.x && e.x1 !== e.x2, y: cabe.y && e.y1 !== e.y2 };
+  return cabe;
+}
 function esquinaBajo(p) {
   const l = cajaBase();
   if (!l) return null;
@@ -1099,59 +1132,88 @@ function esquinaBajo(p) {
     const cx = ex ? l.x + l.ancho + m : l.x - m, cy = ey ? l.y + l.alto + m : l.y - m;
     if (Math.abs(p.x - cx) <= tol && Math.abs(p.y - cy) <= tol) return k;
   }
+  const lados = ladosVisibles(l);
+  for (const [k, [ex, ey]] of Object.entries(LADOS)) {
+    if (!(ey === 0.5 ? lados.x : lados.y)) continue;
+    const cx = l.x + l.ancho * ex + (ex - 0.5) * 2 * m, cy = l.y + l.alto * ey + (ey - 0.5) * 2 * m;
+    if (Math.abs(p.x - cx) <= tol && Math.abs(p.y - cy) <= tol) return k;
+  }
   return null;
 }
+const musicaRedonda = (e) => e.tipo === 'musica' && ['circular', 'anillos', 'espiral'].includes(e.estilo);
 const TIPO_TEXTO = new Set(['texto', 'hora', 'valor', 'metrica']);
 const PROPORCIONAL = new Set([...TIPO_TEXTO, 'arco', 'icono', 'portada', 'cancion', 'clima', 'analogico']); // se agrandan parejo (sin deformar)
 const red = (n, paso = 0.5) => Math.round(n / paso) * paso;
 // Aplica la escala (sx, sy) con centro en el punto fijo F a una copia del elemento original.
 // l0: medidas del elemento al empezar (para los que no guardan ancho/alto)
-function escalarElemento(o, F, sx, sy, l0) {
-  const e = clonar(o);
-  const hx = (x) => red(F.x + (x - F.x) * sx), hy = (y) => red(F.y + (y - F.y) * sy);
+// fino: pegado a una guia, el tamano lleva decimales para llegar justo a la linea
+function escalarElemento(o, F, sx, sy, l0, fino = false) {
+  const e = clonar(o), entero = (n) => (fino ? Number(n.toFixed(1)) : Math.round(n));
+  // lo que no cambia de escala se queda exactamente donde estaba
+  const hx = (x) => (sx === 1 ? x : red(F.x + (x - F.x) * sx)), hy = (y) => (sy === 1 ? y : red(F.y + (y - F.y) * sy));
   if (e.tipo === 'linea') { e.x1 = hx(e.x1); e.x2 = hx(e.x2); e.y1 = hy(e.y1); e.y2 = hy(e.y2); return e; }
   e.x = hx(e.x || 0); e.y = hy(e.y || 0);
+  if (e.tipo === 'cancion' && sy === 1) { e.ancho = Math.max(10, Math.round(o.ancho * sx)); return e; }
   const s = Math.sqrt(sx * sy);
   if (TIPO_TEXTO.has(e.tipo)) {
     const def = e.tipo === 'metrica' ? 80 : e.tipo === 'valor' ? 48 : 40;
-    e.tam = Math.max(6, Math.round((o.tam || def) * s));
-    for (const k of ['tamSufijo', 'tamEtiqueta', 'separacion', 'anchoMax']) if (o[k] != null) e[k] = Math.max(0, Math.round(o[k] * s));
+    e.tam = Math.max(6, entero((o.tam || def) * s));
+    for (const k of ['tamSufijo', 'tamEtiqueta', 'separacion', 'anchoMax']) if (o[k] != null) e[k] = Math.max(0, entero(o[k] * s));
   } else if (e.tipo === 'icono' || e.tipo === 'portada' || e.tipo === 'clima' || e.tipo === 'analogico') {
-    e.tam = Math.max(8, Math.round((o.tam || (e.tipo === 'icono' ? 64 : e.tipo === 'analogico' ? 300 : 120)) * s));
+    e.tam = Math.max(8, entero((o.tam || (e.tipo === 'icono' ? 64 : e.tipo === 'analogico' ? 300 : 120)) * s));
   } else if (e.tipo === 'cancion') {
-    e.tam = Math.max(6, Math.round((o.tam || 32) * s));
+    e.tam = Math.max(6, entero((o.tam || 32) * s));
     if (o.ancho) e.ancho = Math.max(10, Math.round(o.ancho * s));
   } else if (e.tipo === 'arco') {
-    e.radio = Math.max(4, Math.round((o.radio || 60) * s));
+    e.radio = Math.max(4, entero((o.radio || 60) * s));
     e.grosor = Math.max(1, red((o.grosor || 10) * s));
-  } else if (e.tipo === 'musica' && ['circular', 'anillos', 'espiral'].includes(e.estilo)) {
+  } else if (musicaRedonda(e)) {
     if (o.radio != null || e.estilo !== 'circular') e.radio = Math.max(8, Math.round((o.radio || (e.estilo === 'anillos' ? 220 : 200)) * s));
     if (e.estilo === 'circular') { e.radio = Math.max(8, Math.round((o.radio || 70) * s)); e.largo = Math.max(4, Math.round((o.largo || 80) * s)); }
   } else {
     const l = l0 || { ancho: 100, alto: 100 };
-    e.ancho = Math.max(4, Math.round((o.ancho || l.ancho) * sx));
-    e.alto = Math.max(2, Math.round((o.alto || l.alto) * sy));
+    if (sx !== 1) e.ancho = Math.max(4, Math.round((o.ancho || l.ancho) * sx));
+    if (sy !== 1) e.alto = Math.max(2, Math.round((o.alto || l.alto) * sy));
   }
   return e;
 }
 function moverTirador(ev, a) {
   const p = puntoLcd(ev), l = a.l0;
-  const [ex, ey] = ESQUINAS[a.esquina];
-  const F = { x: ex ? l.x : l.x + l.ancho, y: ey ? l.y : l.y + l.alto };   // esquina opuesta
-  const C = { x: ex ? l.x + l.ancho : l.x, y: ey ? l.y + l.alto : l.y };  // esquina que se arrastra
+  p.x -= a.p0.x; p.y -= a.p0.y;
+  if (!a.movido && Math.hypot(p.x, p.y) < 2) return; // un clic sin arrastrar no cambia nada
+  const lado = LADOS[a.esquina], [ex, ey] = lado || ESQUINAS[a.esquina];
+  const F = { x: l.x + l.ancho * (1 - ex), y: l.y + l.alto * (1 - ey) };   // lo de enfrente
+  const C = { x: l.x + l.ancho * ex, y: l.y + l.alto * ey };               // lo que se arrastra
   const vx = C.x - F.x, vy = C.y - F.y;
-  let sx, sy;
+  p.x += C.x; p.y += C.y; // el borde sigue al puntero sin brincar, aunque el punto se agarre de lado
+  let sx, sy, g = { x: null, y: null };
+  const guias = ev.ctrlKey || ev.metaKey ? null : lineasGuia(a); // Ctrl: sin guias
   const uno = a.indices.length === 1;
   const tipo = uno ? E.diseno.elementos[a.indices[0]].tipo : null;
   // un grupo siempre escala proporcional (si no, los textos se deformarian respecto al resto)
-  if (!uno || PROPORCIONAL.has(tipo) || ev.shiftKey) {
-    const s = ((p.x - F.x) * vx + (p.y - F.y) * vy) / (vx * vx + vy * vy || 1); // proyeccion sobre la diagonal
-    sx = sy = Math.max(0.05, s);
+  const parejo = !(lado && (tipo === 'cancion' || !ev.shiftKey)) && (!uno || PROPORCIONAL.has(tipo) || ev.shiftKey);
+  if (!parejo && guias) { // el borde que se arrastra se pega a la linea mas cercana
+    g = { x: vx ? guiaCercana(guias.vx.filter((v) => (v - F.x) / vx > 0.02), [p.x]) : null, y: vy ? guiaCercana(guias.vy.filter((v) => (v - F.y) / vy > 0.02), [p.y]) : null };
+    if (g.x) p.x = g.x.v;
+    if (g.y) p.y = g.y.v;
+  }
+  if (lado && !parejo) {
+    sx = vx ? Math.max(0.02, (p.x - F.x) / vx) : 1;
+    sy = vy ? Math.max(0.02, (p.y - F.y) / vy) : 1;
+  } else if (parejo) {
+    let s = ((p.x - F.x) * vx + (p.y - F.y) * vy) / (vx * vx + vy * vy || 1); // proyeccion sobre la diagonal
+    s = Math.max(0.05, s);
+    if (guias) { // como crece parejo, se pega solo al borde que este mas cerca de una linea
+      const bx = vx ? guiaCercana(guias.vx.filter((v) => (v - F.x) / vx > 0.05), [F.x + vx * s]) : null, by = vy ? guiaCercana(guias.vy.filter((v) => (v - F.y) / vy > 0.05), [F.y + vy * s]) : null;
+      if (bx && (!by || Math.abs(bx.d) <= Math.abs(by.d))) { g.x = bx; s = (bx.v - F.x) / vx; } else if (by) { g.y = by; s = (by.v - F.y) / vy; }
+    }
+    sx = sy = s;
   } else {
     sx = Math.max(0.02, vx ? (p.x - F.x) / vx : 1);
     sy = Math.max(0.02, vy ? (p.y - F.y) / vy : 1);
   }
-  a.indices.forEach((i, k) => { E.diseno.elementos[i] = escalarElemento(a.originales[k], F, sx, sy, a.ls0[k]); });
+  a.indices.forEach((i, k) => { E.diseno.elementos[i] = escalarElemento(a.originales[k], F, sx, sy, a.ls0[k], !!(g.x || g.y)); });
+  pintarGuias(g.x && g.x.v, g.y && g.y.v);
   if (!a.movido) iniciarFantasma(a);
   a.movido = true;
   a.escala = { F, sx, sy };
@@ -1176,7 +1238,7 @@ function iniciarArrastre(ev, fuera = false) {
   const sel = seleccion();
   const listo = sel.length && sel.every((i) => E.limites[i]);
   const esq = !sumar && listo && !sel.some((k) => E.diseno.elementos[k].bloqueado) ? esquinaBajo(p) : null;
-  if (esq) { E.arrastre = nuevoArrastre(sel, { esquina: esq }); return; }
+  if (esq) { E.arrastre = nuevoArrastre(sel, { p0: p, esquina: esq, lados: ladosVisibles(cajaBase()) }); return; }
   const i = fuera ? null : bajoPuntero(p);
   // Ctrl/Shift: recuadro aunque empiece sobre un elemento; si no se arrastra, suma o quita ese elemento
   if (sumar) { E.arrastre = { marco: true, p0: p, p1: p, sumar, previa: sel, clicEn: i }; return; }
@@ -1244,7 +1306,7 @@ function moverArrastre(ev) {
     const esq = seleccion().length ? esquinaBajo(p) : null;
     const i = esq ? null : bajoPuntero(p);
     const enGrupo = E.sel === 'grupo' && dentro(p, cajaBase());
-    $('lcd').style.cursor = esq ? (esq === 'nw' || esq === 'se' ? 'nwse-resize' : 'nesw-resize') : i != null || enGrupo ? 'move' : 'crosshair';
+    $('lcd').style.cursor = esq ? CURSOR[esq] + '-resize' : i != null || enGrupo ? 'move' : 'crosshair';
     return;
   }
   if (a.marco) { a.p1 = puntoLcd(ev); pintarMarco(a); return; }
@@ -1258,8 +1320,7 @@ function moverArrastre(ev) {
   const g = ev.ctrlKey || ev.metaKey ? { dx: 0, dy: 0, x: null, y: null } : guiasMagneticas(a, dx, dy);
   if (!(ev.shiftKey && dy === 0 && g.y != null && g.dy)) dx += g.dx;
   if (!(ev.shiftKey && dx === 0 && g.x != null && g.dx)) dy += g.dy;
-  $('guiaV').hidden = g.x == null; if (g.x != null) $('guiaV').style.left = g.x * ESCALA + 'px';
-  $('guiaH').hidden = g.y == null; if (g.y != null) $('guiaH').style.top = g.y * ESCALA + 'px';
+  pintarGuias(g.x, g.y);
   if (!a.movido) iniciarFantasma(a);
   a.movido = true; a.dx = dx; a.dy = dy;
   a.indices.forEach((i, k) => { const e = clonar(a.originales[k]); desplazar(e, dx, dy); E.diseno.elementos[i] = e; });
@@ -1320,28 +1381,37 @@ function soltarFantasma(a) {
 function cuadroRecibido(sin) {
   if (fantasmaFinal && sin == null && !E.arrastre) { fantasmaFinal = null; $('fantasmas').hidden = true; $('fantasmas').textContent = ''; }
 }
-// Busca la linea mas cercana (borde o centro) para cada eje. Devuelve el ajuste y donde dibujar la guia.
-function guiasMagneticas(a, dx, dy) {
-  const l = a.l0;
-  const umbral = 6 / ESCALA; // 6 px en pantalla, sin importar el zoom
+function pintarGuias(x, y) {
+  const L = lienzo(), sitio = (v, tope) => Math.min(v * ESCALA, tope * ESCALA - 1) + 'px'; // en la orilla, que no quede fuera
+  $('guiaV').hidden = x == null; if (x != null) $('guiaV').style.left = sitio(x, L.ancho);
+  $('guiaH').hidden = y == null; if (y != null) $('guiaH').style.top = sitio(y, L.alto);
+}
+// Lineas a las que se pega lo que se mueve o cambia de tamano: bordes y centro de la pantalla y de los demas elementos
+function lineasGuia(a) {
   const propias = new Set(a.indices);
-  const vx = [0, 240, 480], vy = [0, 240, 480];
+  const L = lienzo(), vx = [0, L.ancho / 2, L.ancho], vy = [0, L.alto / 2, L.alto];
   E.limites.forEach((o, k) => {
     if (!o || propias.has(k) || !seleccionable(k) && !(E.diseno.elementos[k] && E.diseno.elementos[k].bloqueado && o.visible !== false)) return;
     vx.push(o.x, o.x + o.ancho / 2, o.x + o.ancho);
     vy.push(o.y, o.y + o.alto / 2, o.y + o.alto);
   });
-  const mejor = (lineas, propiasPos) => {
-    let r = null;
-    for (const v of lineas) for (const q of propiasPos) {
-      const d = v - q;
-      if (Math.abs(d) <= umbral && (!r || Math.abs(d) < Math.abs(r.d))) r = { d, v };
-    }
-    return r;
-  };
+  return { vx, vy };
+}
+// La linea mas cercana a alguna de esas posiciones, si esta a menos de 6 px en pantalla (sin importar el zoom)
+function guiaCercana(lineas, posiciones) {
+  let r = null;
+  for (const v of lineas) for (const q of posiciones) {
+    const d = v - q;
+    if (Math.abs(d) <= 6 / ESCALA && (!r || Math.abs(d) < Math.abs(r.d))) r = { d, v };
+  }
+  return r;
+}
+// Al mover: devuelve el ajuste de cada eje y donde dibujar la guia
+function guiasMagneticas(a, dx, dy) {
+  const l = a.l0, { vx, vy } = lineasGuia(a);
   const x0 = l.x + dx, y0 = l.y + dy;
-  const bx = mejor(vx, [x0, x0 + l.ancho / 2, x0 + l.ancho]);
-  const by = mejor(vy, [y0, y0 + l.alto / 2, y0 + l.alto]);
+  const bx = guiaCercana(vx, [x0, x0 + l.ancho / 2, x0 + l.ancho]);
+  const by = guiaCercana(vy, [y0, y0 + l.alto / 2, y0 + l.alto]);
   return { dx: bx ? bx.d : 0, dy: by ? by.d : 0, x: bx ? bx.v : null, y: by ? by.v : null };
 }
 
@@ -1415,13 +1485,16 @@ async function abrir(nombre, opc = {}) {
   if (E.diseno.fps == null) E.diseno.fps = 'auto';
   E.historial = []; E.futuro = []; E.sel = 'diseno'; E.limites = [];
   marcarSucio(false);
+  ajustarLcd();
   pintarTodo();
+  pintarForma();
   setTimeout(pedirLimites, 300);
   alAbrir();
 }
 async function guardar() {
   await window.zm.guardarDiseno(E.nombre, E.diseno);
   marcarSucio(false);
+  pintarForma();
   aviso('Guardado: ' + E.nombre);
 }
 const confirmar = (texto, si = 'Aceptar', peligro = false) => preguntar(texto, '', null, { confirmar: true, si, peligro });
@@ -1490,11 +1563,12 @@ async function borrarDiseno() {
   const ok = await confirmar(`¿Borrar el diseño «${E.nombre}»? Se mueve a disenos\\papelera, de donde puedes recuperarlo.`, 'Borrar', true);
   if (!ok) return;
   try {
-    const lista = await window.zm.borrarDiseno(E.nombre);
+    await window.zm.borrarDiseno(E.nombre);
+    const { ultimoDiseno } = await window.zm.info();
     aviso('Borrado: ' + E.nombre);
     marcarSucio(false);
-    await cargarLista(lista[0]);
-    await abrir(lista[0], { manual: true });
+    await cargarLista(ultimoDiseno);
+    await abrir(ultimoDiseno);
   } catch (e) { aviso(limpiarError(e), true); }
 }
 const limpiarError = (e) => String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
@@ -1528,13 +1602,18 @@ function preguntar(texto, valor, validar, opc = {}) {
     $('modalTxt').textContent = texto;
     $('modalError').textContent = '';
     inp.value = valor || '';
+    // opc.opciones: [[valor, texto]] en lugar de escribir
+    const sel = $('modalLista');
+    inp.hidden = !!opc.opciones; sel.hidden = !opc.opciones;
+    sel.textContent = '';
+    for (const [v, t] of opc.opciones || []) sel.append(el('option', { value: v }, t));
     m.hidden = false;
-    if (opc.confirmar) $('modalSi').focus(); else { inp.focus(); inp.select(); }
+    if (opc.opciones) sel.focus(); else if (opc.confirmar) $('modalSi').focus(); else { inp.focus(); inp.select(); }
     const fin = (v) => { m.hidden = true; $('modalForm').onsubmit = null; $('modalNo').onclick = null; res(v); };
     $('modalNo').onclick = () => fin(null);
     $('modalForm').onsubmit = async (ev) => {
       ev.preventDefault();
-      const v = opc.confirmar ? true : inp.value.trim();
+      const v = opc.opciones ? sel.value : opc.confirmar ? true : inp.value.trim();
       const err = validar ? await validar(v) : null;
       if (err) { $('modalError').textContent = err; return; }
       fin(v);
@@ -1554,6 +1633,7 @@ function aviso(txt, error = false) {
 
 function pintarPie() {
   const d = E.diseno;
+  for (const id of ['brilloEtq', 'brillo', 'tBrillo', 'btnRotar']) $(id).hidden = !!d.lienzo; // solo el LCD los usa
   $('brillo').value = d.brillo ?? 100;
   $('tBrillo').textContent = (d.brillo ?? 100) + '%';
   $('tRot').textContent = (d.angulo || 0) + '°';
@@ -1561,14 +1641,12 @@ function pintarPie() {
 function pintarTodo() { pintarCapas(); pintarInspector(); pintarPie(); pintarCaja(); }
 
 const TXT_USB = {
-  conectando: ['Conectando con el LCD…', 'ambar'], conectado: ['MasterLiquid 360 · enviando', ''],
-  esperando: ['LCD: ', 'ambar'], reconectando: ['Reconectando: ', 'ambar'], cerrado: ['LCD liberado · muestra su logo', 'gris'],
+  conectando: ['conectando…', 'ambar'], conectado: ['enviando', ''],
+  esperando: ['', 'ambar'], reconectando: ['reconectando: ', 'ambar'], cerrado: ['liberado, muestra su logo', 'gris'],
 };
 function pintarEstado({ usb, motivo }) {
   E.usb = { usb, motivo };
-  const [txt, color] = TXT_USB[usb] || [usb, 'gris'];
-  $('estadoTxt').textContent = txt + (txt.endsWith(': ') ? motivo : '');
-  $('punto').className = 'punto ' + color;
+  pintarPildora();
 }
 function pintarStats(s) {
   E.ultStats = s;
@@ -1597,7 +1675,7 @@ function pintarAudio(a) {
 let optimizando = false;
 function pintarVideo(optimizado) {
   const t = E.diseno && E.diseno.fondo && E.diseno.fondo.tipo;
-  const conVideo = t === 'video' || t === 'gif';
+  const conVideo = (t === 'video' || t === 'gif') && !E.diseno.lienzo; // la copia ligera es cuadrada: solo del LCD
   $('chipVideo').hidden = !conVideo;
   if (!conVideo) return;
   $('tVideo').textContent = optimizado ? 'Video ligero' : 'Video original';
@@ -1626,8 +1704,8 @@ async function cargarSensores() {
 // Texto y color del estado del LCD (para el Inicio)
 function textoEstado() {
   const u = E.usb || {};
-  const [txt, color] = TXT_USB[u.usb] || ['Iniciando…', 'gris'];
-  return { txt: txt + (txt.endsWith(': ') ? u.motivo || '' : ''), clase: color === '' ? 'ok' : color };
+  const [txt, color] = TXT_USB[u.usb] || ['iniciando…', 'gris'];
+  return { txt: txt + (!txt || txt.endsWith(': ') ? u.motivo || '' : ''), clase: color === '' ? 'ok' : color };
 }
 
 /* ---------- vistas: Inicio, Editor y Ajustes ---------- */
@@ -1683,9 +1761,13 @@ function teclado(ev) {
   }
 }
 
+// Otro dispositivo elegido, o cambio como sigue al principal
+function alCambiarDispositivo() { if (E.vista === 'inicio') mostrarInicio(); }
+
 /* ---------- inicio ---------- */
 async function iniciar() {
   const zm = window.zm;
+  const ctx = { E, el, $, aviso, abrir, cargarLista, descartarCambios, confirmar, preguntar, renombrarDiseno, nuevoDiseno, mostrarVista, marcarSucio, limpiarError, textoEstado, METRICAS, vista: () => E.vista, alCambiarDispositivo, alCambiarMisDisenos: pintarMios, alCambiarLista: alCambiarDispositivos };
   zm.leerAjustes().then((d) => aplicarColor(d && d.ajustes && d.ajustes.colorApp)).catch(() => {});
   zm.on('cuadro', mostrarCuadro);
   zm.on('estado', pintarEstado);
@@ -1698,6 +1780,7 @@ async function iniciar() {
   avisarFaltan(info.faltan);
   pintarAudio(info.audio);
   E.lcd = info.lcd;
+  iniciarDispositivos(ctx, info.dispositivos);
   if (info.estado) pintarEstado(info.estado); // el motor pudo conectar antes de que abriera la ventana
   pintarBotonLcd();
   E.fuentes = await zm.fuentes().catch(() => null) || { incluidas: [], sistema: [] };
@@ -1735,7 +1818,6 @@ async function iniciar() {
     await abrir(nombre);
   });
   zm.on('motor:reiniciado', () => { pedirLimites(); });
-  const ctx = { E, el, $, aviso, abrir, cargarLista, descartarCambios, confirmar, preguntar, renombrarDiseno, nuevoDiseno, mostrarVista, marcarSucio, limpiarError, textoEstado, METRICAS, vista: () => E.vista };
   iniciarInicio(ctx);
   iniciarAjustes(ctx);
   iniciarAyuda(ctx);

@@ -1,9 +1,11 @@
 /*
  * Inicio: el "dashboard" de Zmatrix.
- *   - Lo que muestra el LCD ahora (en vivo), su estado y lo que se detecta (juego, musica)
+ *   - Lo que muestra ahora el dispositivo elegido en el menu de arriba (en vivo), su estado y lo que se detecta (juego, musica)
  *   - Cambio automatico de diseno: reglas al jugar, con musica y por horario, y el diseno "normal"
  *   - Galeria de disenos con miniaturas: usar en el LCD, editar, duplicar, borrar, nuevo
  */
+import { elegido, principal, esPrincipal, estadoDe, seguir, propio, original, segmentosOrientacion, otrosDispositivos, conEstado, pintarSinCiudad } from './dispositivos.js';
+import { probarTransicion } from './ajustes-pantalla.js';
 import { iniciarCarruseles, cargarCarruseles, seccionCarruseles, pintarCarruseles } from './carruseles.js';
 let C = null;          // contexto que da app.js (estado, utilidades y acciones del editor)
 let auto = null;       // { activo, predeterminado, reglas }
@@ -19,7 +21,7 @@ const TRANS_RAPIDAS = [['ninguna', 'Ninguna'], ['disolver', 'Disolver'], ['desva
 const VELOCIDADES = [[400, 'Rápida'], [700, 'Normal'], [1200, 'Lenta']];
 
 function filaTransicion() {
-  const guardar = async () => { try { await window.zm.guardarAjustes({ transicion }); } catch (e) { C.aviso('No pude guardar la transición: ' + e.message, true); } };
+  const guardar = async () => { try { await window.zm.ajusteDispositivo(elegido().id, 'transicion', transicion); } catch (e) { C.aviso('No pude guardar la transición: ' + e.message, true); } };
   const chips = C.el('div', { class: 'chips-trans', role: 'radiogroup', 'aria-label': 'Transición al cambiar de diseño' },
     TRANS_RAPIDAS.map(([k, t]) => {
       const b = C.el('button', { class: 'chip-trans' + (transicion.tipo === k ? ' sel' : ''), role: 'radio', 'aria-checked': String(transicion.tipo === k), type: 'button', 'data-trans': k }, t);
@@ -27,7 +29,7 @@ function filaTransicion() {
         transicion = { ...transicion, tipo: k };
         for (const x of chips.children) { x.classList.toggle('sel', x === b); x.setAttribute('aria-checked', String(x === b)); }
         guardar();
-        if (k !== 'ninguna') window.zm.probarTransicion(transicion);
+        if (k !== 'ninguna') probarTransicion(C, elegido(), transicion);
       };
       return b;
     }));
@@ -39,7 +41,7 @@ function filaTransicion() {
     }));
   return C.el('div', { class: 'fila-transicion' },
     C.el('div', { class: 'fila-normal' }, C.el('span', {}, 'Transición'), vel,
-      C.el('button', { class: 'control', type: 'button', title: 'Ver la transición en el LCD', onclick: () => window.zm.probarTransicion(transicion) }, '▶ Probar')),
+      C.el('button', { class: 'control', type: 'button', title: 'Ver la transición en ' + elegido().nombre, onclick: () => probarTransicion(C, elegido(), transicion) }, '▶ Probar')),
     chips);
 }
 
@@ -84,7 +86,7 @@ export async function mostrarInicio() {
   const r = await window.zm.leerAjustes();
   auto = r.auto;
   estadoAuto = r.estadoAuto;
-  transicion = { tipo: 'disolver', ms: 700, ...((r.ajustes || {}).transicion || {}) };
+  transicion = { tipo: 'disolver', ms: 700, ...(r.transicion || {}) };
   disenos = await window.zm.listarDisenos();
   await cargarOrden();
   pintar();
@@ -98,33 +100,57 @@ export function alAbrir() {
   pintarGaleriaMarcas();
 }
 
+// Como se relaciona el dispositivo elegido con el principal
+function controlesDispositivo(d) {
+  const boton = (id, activo, txt, f) => C.el('button', { type: 'button', id, 'aria-pressed': String(activo), onclick: () => { if (!activo) f(d.id); } }, txt);
+  return C.el('div', { class: 'sub' },
+    C.el('div', { class: 'segmentos', role: 'group', 'aria-label': 'Diseño de ' + d.nombre },
+      boton('dispSigue', d.sigue, 'Igual que el principal', seguir), boton('dispPropio', !d.sigue, 'Diseño propio', propio)),
+    d.version ? C.el('div', { class: 'fila-botones' }, C.el('span', { class: 'tenue' }, 'Adaptado para este dispositivo'), C.el('button', { class: 'control', type: 'button', id: 'dispOriginal', onclick: () => original(d.id) }, 'Usar el original')) : null);
+}
+
 function pintar() {
-  const cont = C.$('vistaInicio');
+  const cont = C.$('vistaInicio'), d = elegido(), manda = esPrincipal(), suyas = !d.sigue; // con diseno propio, sus reglas y carruseles tambien lo son
   cont.textContent = '';
-  cont.append(
+  cont.append(...[
     C.el('div', { class: 'inicio-rejilla' },
       C.el('section', { class: 'tarjeta ahora', 'aria-labelledby': 'tAhora' },
-        C.el('div', { class: 'tarjeta-cab' }, C.el('h2', { id: 'tAhora' }, 'En el LCD ahora'), C.el('span', { id: 'ahoraEstado', class: 'chip' })),
+        C.el('div', { class: 'tarjeta-cab' }, C.el('h2', { id: 'tAhora' }, `En ${d.nombre} ahora`), C.el('span', { id: 'ahoraEstado', class: 'chip' })),
         C.el('div', { class: 'ahora-cuerpo' },
-          C.el('div', { class: 'mini-lcd' }, C.el('img', { id: 'previaInicio', alt: 'Vista en vivo del LCD' })),
+          C.el('div', { class: 'mini-lcd' }, C.el('img', { id: 'previaInicio', alt: 'Vista en vivo de ' + d.nombre })),
           C.el('div', { class: 'ahora-info' },
             C.el('div', { class: 'ahora-nombre', id: 'ahoraNombre' }),
             C.el('div', { class: 'ahora-motivo tenue', id: 'ahoraMotivo' }),
             C.el('div', { class: 'chips', id: 'ahoraChips' }),
+            C.el('div', { id: 'ahoraClima' }),
+            segmentosOrientacion(),
+            manda ? null : controlesDispositivo(d),
             C.el('div', { class: 'fila-botones' },
               C.el('button', { class: 'principal', onclick: () => C.mostrarVista('editor') }, 'Editar este diseño'),
-              C.el('button', { class: 'control', id: 'btnLcdInicio', onclick: () => C.$('btnLcd').click() }, 'Liberar el LCD'))))),
-      C.el('section', { class: 'tarjeta auto', 'aria-labelledby': 'tAuto' },
+              d.esLcd ? C.el('button', { class: 'control', id: 'btnLcdInicio', onclick: () => C.$('btnLcd').click() }, 'Liberar el LCD') : null)))),
+      !suyas ? C.el('section', { class: 'tarjeta auto' }, C.el('div', { class: 'tarjeta-cab' }, C.el('h2', {}, 'Cambio automático y carruseles')),
+        C.el('p', { class: 'nota' }, `${d.nombre} usa los de ${principal().nombre}, porque muestra lo mismo.`),
+        C.el('p', { class: 'nota' }, `Para darle los suyos, elige «Diseño propio». Para cambiar los de todos, elige ${principal().nombre} en el menú de arriba.`))
+      : C.el('section', { class: 'tarjeta auto', 'aria-labelledby': 'tAuto' },
         C.el('div', { class: 'tarjeta-cab' }, C.el('h2', { id: 'tAuto' }, 'Cambio automático'), interruptor('autoActivo', 'Activar cambio automático', !!(auto && auto.activo), (v) => { auto.activo = v; if (!auto.predeterminado) auto.predeterminado = C.E.nombre; guardarAuto(true); })),
         C.el('div', { id: 'autoCuerpo' }))),
-    seccionCarruseles(),
+    suyas ? seccionCarruseles() : null,
+    C.el('section', { class: 'galeria', 'aria-labelledby': 'tMios' },
+      C.el('div', { class: 'tarjeta-cab' }, C.el('h2', { id: 'tMios' }, `De ${d.nombre}`), C.el('span', { class: 'tenue mono', id: 'numMios' }), C.el('span', { class: 'relleno' }),
+        manda ? null : C.el('button', { class: 'control', onclick: async () => { await C.nuevoDiseno(); C.mostrarVista('editor'); } }, '＋ Nuevo diseño')),
+      C.el('div', { class: 'tarjetas', id: 'mios' })),
     C.el('section', { class: 'galeria', 'aria-labelledby': 'tGaleria' },
-      C.el('div', { class: 'tarjeta-cab' }, C.el('h2', { id: 'tGaleria' }, 'Diseños'), C.el('span', { class: 'tenue mono', id: 'numDisenos' }), C.el('span', { class: 'relleno' }),
+      C.el('div', { class: 'tarjeta-cab' }, C.el('h2', { id: 'tGaleria', title: 'Los predeterminados de Zmatrix y los que se crean desde el principal' }, 'Biblioteca general'), C.el('span', { class: 'tenue mono', id: 'numDisenos' }), C.el('span', { class: 'relleno' }),
         C.el('button', { class: 'control', id: 'btnNuevoGrupo', onclick: nuevoGrupo, title: 'Crear un grupo para separar tus diseños (relojes, métricas, música…)' }, '＋ Nuevo grupo'),
         C.el('button', { class: 'control', id: 'btnImportar', onclick: importar, title: 'Abrir un diseño exportado (.zmatrix) con sus imágenes y videos' }, '⇩ Importar…')),
-      C.el('div', { class: 'grupos', id: 'tarjetas' })));
+      C.el('div', { class: 'grupos', id: 'tarjetas' }))].filter(Boolean));
+  // el ultimo cuadro, mientras llega otro (un diseño quieto tarda en mandarlo)
+  const ultimo = C.$('previa').src;
+  if (ultimo && !document.body.classList.contains('esperando-previa')) C.$('previaInicio').src = ultimo;
   pintarAhora();
+  pintarSinCiudad();
   pintarAuto();
+  pintarMios();
   pintarGaleria();
   pintarChips();
 }
@@ -139,6 +165,8 @@ function interruptor(id, etiqueta, valor, alCambiar) {
 function pintarAhora() {
   if (!C.$('ahoraNombre')) return;
   C.$('ahoraNombre').textContent = C.E.nombre || '—';
+  const l = (C.E.diseno && C.E.diseno.lienzo) || { ancho: 1, alto: 1 }, k = 240 / Math.max(l.ancho, l.alto), marco = C.$('previaInicio').parentElement; // con la forma de la pantalla
+  marco.style.width = l.ancho * k + 'px'; marco.style.height = l.alto * k + 'px';
   pintarEstadoAuto();
 }
 function pintarChips(s) {
@@ -147,8 +175,8 @@ function pintarChips(s) {
   if (s && s.fps != null) pintarChips.ult = s;
   const st = pintarChips.ult || {};
   const est = C.$('ahoraEstado');
-  const txtUsb = C.textoEstado();
-  if (est) { est.textContent = txtUsb.txt; est.className = 'chip ' + txtUsb.clase; }
+  const estado = estadoDe(elegido());
+  if (est) { est.textContent = estado.txt; est.className = 'chip ' + (estado.clase || 'ok'); }
   chips.textContent = '';
   const chip = (txt, clase = '') => C.el('span', { class: 'chip ' + clase }, txt);
   if (st.fps != null) chips.append(chip(`${st.fps} / ${st.fpsObjetivo} fps`));
@@ -164,16 +192,17 @@ function pintarEstadoAuto() {
   const m = C.$('ahoraMotivo');
   const ea = estadoAuto || {};
   if (m) {
-    if (ea.aviso === 'alerta') m.textContent = '⚠ Alerta: una temperatura pasó su límite';
-    else if (ea.aviso === 'resumen') m.textContent = 'Resumen de la partida';
+    const d = elegido();
+    if (ea.aviso === 'alerta') m.textContent = '⚠ Alerta en pantalla: un dato pasó su límite';
+    else if (ea.aviso === 'resumen') m.textContent = 'Resumen de la partida en pantalla';
     else if (ea.carrusel && ea.carrusel.diseno && !(ea.regla != null && auto && auto.activo)) m.textContent = 'Carrusel «' + ea.carrusel.nombre + '»';
-    else if (!auto || !auto.activo) m.textContent = 'Elegido a mano';
+    else if (!auto || !auto.activo) m.textContent = !d.sigue ? 'Elegido a mano' : 'Igual que ' + principal().nombre;
     else if (ea.pausado) m.textContent = 'Cambio automático en pausa mientras editas';
     else if (ea.regla != null && auto.reglas[ea.regla]) m.textContent = 'Por la regla «' + describirRegla(auto.reglas[ea.regla]) + '»';
     else m.textContent = 'Diseño normal (ninguna regla se cumple)';
   }
   const linea = C.$('autoAhora');
-  if (linea) linea.textContent = !auto || !auto.activo ? 'Apagado: el LCD muestra el diseño que elijas.'
+  if (linea) linea.textContent = !auto || !auto.activo ? 'Apagado: se muestra el diseño que elijas.'
     : ea.pausado ? 'En pausa mientras estás en el Editor (o hay cambios sin guardar).'
     : ea.regla != null && auto.reglas[ea.regla] ? `Ahora: ${describirRegla(auto.reglas[ea.regla])} → ${auto.reglas[ea.regla].diseno}` : `Ahora: diseño normal → ${auto.predeterminado || C.E.nombre}`;
   for (const fila of document.querySelectorAll('.regla')) fila.classList.toggle('cumple', auto && auto.activo && !ea.pausado && +fila.dataset.i === ea.regla);
@@ -276,20 +305,20 @@ async function guardarOrden() {
 }
 
 function tarjetaDiseno(n) {
-  const img = C.el('img', { class: 'miniatura', alt: '', loading: 'lazy', draggable: 'false' });
+  const img = C.el('img', { class: 'miniatura', alt: '', loading: 'lazy', draggable: 'false' }), manda = esPrincipal(); // los demas no cambian la biblioteca
   if (miniaturas.has(n)) img.src = miniaturas.get(n);
   const t = C.el('article', { class: 'tarjeta-diseno', 'data-nombre': n, draggable: 'true', title: 'Arrastra para moverlo o pasarlo a otro grupo' },
     C.el('div', { class: 'mini-marco' },
-      C.el('button', { class: 'mini-boton', title: 'Usar en el LCD', 'aria-label': 'Usar ' + n + ' en el LCD', onclick: () => usar(n) }, img),
+      C.el('button', { class: 'mini-boton', title: 'Usar en ' + elegido().nombre, 'aria-label': 'Usar ' + n + ' en ' + elegido().nombre, onclick: () => usar(n) }, img),
       C.el('span', { class: 'marcas' }),
       // acciones sobre la miniatura (aparecen al pasar el raton o con el teclado)
       C.el('div', { class: 'tarjeta-acciones' },
         C.el('button', { class: 'icono', title: 'Editar', 'aria-label': 'Editar ' + n, onclick: () => editar(n) }, '✎'),
-        C.el('button', { class: 'icono', title: 'Cambiar nombre', 'aria-label': 'Cambiar nombre de ' + n, onclick: () => renombrar(n) }, 'Aa'),
+        !manda ? null : C.el('button', { class: 'icono', title: 'Cambiar nombre', 'aria-label': 'Cambiar nombre de ' + n, onclick: () => renombrar(n) }, 'Aa'),
         C.el('button', { class: 'icono', title: 'Duplicar', 'aria-label': 'Duplicar ' + n, onclick: () => duplicar(n) }, '⧉'),
         C.el('button', { class: 'icono', title: 'Exportar (para compartir, con sus imágenes y videos)', 'aria-label': 'Exportar ' + n, onclick: () => exportar(n) }, '⇪'),
-        C.el('button', { class: 'icono peligro', title: 'Borrar', 'aria-label': 'Borrar ' + n, onclick: () => borrar(n) }, '✕'))),
-    C.el('div', { class: 'tarjeta-pie' }, C.el('span', { class: 'tarjeta-nombre', title: n + ' (doble clic para cambiar el nombre)', ondblclick: () => renombrar(n) }, n)));
+        !manda ? null : C.el('button', { class: 'icono peligro', title: 'Borrar', 'aria-label': 'Borrar ' + n, onclick: () => borrar(n) }, '✕'))),
+    C.el('div', { class: 'tarjeta-pie' }, C.el('span', { class: 'tarjeta-nombre', title: n + (manda ? ' (doble clic para cambiar el nombre)' : ''), ondblclick: () => { if (manda) renombrar(n); } }, n)));
   t.ondragstart = (ev) => {
     arrastre = { tipo: 'diseno', nombre: n };
     ev.dataTransfer.effectAllowed = 'move';
@@ -300,11 +329,60 @@ function tarjetaDiseno(n) {
   return t;
 }
 
+/* ---------- «De este dispositivo»: los que se han elegido o hecho para el ---------- */
+const ESTADO_MIO = { original: ['Original', 'Igual que en la biblioteca: sigue sus cambios'], editado: ['Editado aquí', 'Tu versión para este dispositivo; el original no cambia'], solo: ['Solo aquí', 'No está en la biblioteca general'] };
+export function pintarMios() {
+  const cont = C && C.$('mios');
+  if (!cont) return;
+  const l = elegido().disenos || [];
+  C.$('numMios').textContent = l.length;
+  cont.textContent = '';
+  for (const x of l) cont.append(tarjetaMia(x));
+  if (!l.length) cont.append(C.el('p', { class: 'nota' }, 'Elige un diseño de la biblioteca y se guarda aquí. Puedes cambiarlo sin tocar el original.'));
+  pintarGaleriaMarcas();
+}
+function tarjetaMia({ nombre: n, estado, rev }) {
+  const d = elegido(), img = C.el('img', { class: 'miniatura', alt: '', draggable: 'false' }), k = rev ? d.id + '|' + rev : n;
+  const poner = (u) => { if (u) { miniaturas.set(k, u); img.src = u; } };
+  if (miniaturas.has(k)) img.src = miniaturas.get(k); else (rev ? window.zm.miniatura(n, d.id) : miniatura(n)).then(poner).catch(() => {});
+  const accion = (hacer, icono, titulo, f, clase = '') => C.el('button', { class: 'icono ' + clase, type: 'button', 'data-hacer': hacer, title: titulo, 'aria-label': titulo + ': ' + n, onclick: f }, icono);
+  return C.el('article', { class: 'tarjeta-mia', 'data-nombre': n },
+    C.el('div', { class: 'mini-marco' },
+      C.el('button', { class: 'mini-boton', type: 'button', title: 'Usar en ' + d.nombre, 'aria-label': 'Usar ' + n + ' en ' + d.nombre, onclick: () => usar(n) }, img),
+      C.el('span', { class: 'marcas' }),
+      C.el('div', { class: 'tarjeta-acciones' },
+        accion('editar', '✎', 'Editar', () => editar(n)),
+        estado === 'solo' ? accion('nombre', 'Aa', 'Cambiar nombre', () => renombrar(n)) : null,
+        otrosDispositivos().length ? accion('copiar', '⇥', 'Copiar a otro dispositivo', () => copiarA(n)) : null,
+        estado === 'solo' ? accion('biblioteca', '⇧', 'Pasar a la biblioteca general', () => aBiblioteca(n)) : null,
+        accion('quitar', '✕', 'Quitar de ' + d.nombre, () => quitarDe(n, estado), 'peligro'))),
+    C.el('div', { class: 'tarjeta-pie' }, C.el('span', { class: 'tarjeta-nombre', title: n }, n), C.el('span', { class: 'estado-mio ' + estado, title: ESTADO_MIO[estado][1] }, ESTADO_MIO[estado][0])));
+}
+async function copiarA(n) {
+  const l = otrosDispositivos();
+  const id = await C.preguntar(`Copiar «${n}» a:`, '', null, { si: 'Copiar', opciones: l.map((d) => [d.id, d.nombre]) });
+  if (!id) return;
+  const x = l.find((d) => d.id === id), suyo = (x.disenos || []).find((y) => y.nombre === n);
+  if (suyo && suyo.estado === 'editado' && !(await C.confirmar(`«${x.nombre}» ya tiene su propia versión de «${n}». ¿Cambiarla por la de este dispositivo? La suya se mueve a disenos\\papelera.`, 'Cambiar', true))) return;
+  if (await conEstado(() => window.zm.copiarDisenoA(n, id))) C.aviso(`«${n}» ya está en «${x.nombre}». Lo que está mostrando no cambia.`);
+}
+async function aBiblioteca(n) {
+  if (!(await conEstado(() => window.zm.disenoABiblioteca(n)))) return;
+  await recargarGaleria();
+  C.aviso(`«${n}» ya está en la biblioteca general`);
+}
+async function quitarDe(n, estado) {
+  if (n === C.E.nombre) { C.aviso('Es el que se está viendo: elige otro diseño antes de quitarlo.', true); return; }
+  const d = elegido();
+  if (estado !== 'original' && !(await C.confirmar(estado === 'solo' ? `¿Quitar «${n}» de «${d.nombre}»? Si ningún otro dispositivo lo tiene, se mueve a disenos\\papelera.` : `¿Quitar «${n}» de «${d.nombre}»? Tu versión se mueve a disenos\\papelera; el original sigue en la biblioteca.`, 'Quitar', true))) return;
+  if (await conEstado(() => window.zm.quitarDisenoDe(n))) disenos = await window.zm.listarDisenos();
+}
+
 // Una seccion de la galeria: un grupo o "Sin grupo" (g = null)
 function seccionGrupo(g, lista) {
   const cont = C.el('div', { class: 'tarjetas', 'data-grupo': g ? g.id : '' });
   for (const n of lista) cont.append(tarjetaDiseno(n));
-  if (!g) cont.append(C.el('button', { class: 'tarjeta-nueva', onclick: async () => { await C.nuevoDiseno(); C.mostrarVista('editor'); } }, C.el('span', { class: 'mas' }, '+'), 'Nuevo diseño'));
+  if (!g && esPrincipal()) cont.append(C.el('button', { class: 'tarjeta-nueva', onclick: async () => { await C.nuevoDiseno(); C.mostrarVista('editor'); } }, C.el('span', { class: 'mas' }, '+'), 'Nuevo diseño'));
   else if (!lista.length) cont.append(C.el('div', { class: 'grupo-vacio tenue' }, 'Arrastra diseños aquí'));
   cont.ondragover = (ev) => {
     if (!arrastre || arrastre.tipo !== 'diseno') return;
@@ -493,19 +571,19 @@ function pintarGaleria() {
   const cont = C.$('tarjetas');
   if (!cont) return;
   cont.textContent = '';
-  C.$('numDisenos').textContent = disenos.length;
+  C.$('numDisenos').textContent = orden.sueltos.length + orden.grupos.reduce((t, g) => t + g.disenos.length, 0);
   for (const g of orden.grupos) cont.append(seccionGrupo(g, g.disenos));
   cont.append(seccionGrupo(null, orden.sueltos));
   pintarGaleriaMarcas();
 }
 function pintarGaleriaMarcas() {
-  for (const t of document.querySelectorAll('.tarjeta-diseno')) {
+  for (const t of document.querySelectorAll('.tarjeta-diseno, .tarjeta-mia')) {
     const n = t.dataset.nombre;
     const marcas = t.querySelector('.marcas');
     marcas.textContent = '';
     t.classList.toggle('actual', n === C.E.nombre);
-    if (n === C.E.nombre) marcas.append(C.el('span', { class: 'marca-lcd' }, 'En el LCD'));
-    if (auto && auto.activo) {
+    if (n === C.E.nombre) marcas.append(C.el('span', { class: 'marca-lcd' }, 'En ' + elegido().nombre));
+    if (auto && auto.activo && esPrincipal()) {
       if (n === auto.predeterminado) marcas.append(C.el('span', { class: 'marca' }, 'Normal'));
       for (const r of auto.reglas) if (r.activo !== false && r.diseno === n) marcas.append(C.el('span', { class: 'marca' }, (TIPOS_REGLA[r.tipo] || {}).icono || '•'));
     }
@@ -541,9 +619,11 @@ async function importar() {
 async function usar(n) {
   if (n === C.E.nombre) return;
   if (!(await C.descartarCambios())) return;
+  const d = elegido(), seguia = d.sigue;
   await C.cargarLista(n);
   await C.abrir(n, { manual: true });
-  if (auto && auto.activo) auto.predeterminado = n;
+  if (seguia) C.aviso(`${d.nombre} ahora tiene su propio diseño`);
+  if (auto && auto.activo && !seguia) auto.predeterminado = n;
   pintarAhora();
   pintarAuto();
   pintarGaleriaMarcas();
@@ -566,7 +646,7 @@ async function duplicar(n) {
   const nuevo = await window.zm.copiarDiseno(n);
   miniaturas.delete(nuevo);
   await recargarGaleria();
-  C.aviso('Duplicado como «' + nuevo + '»');
+  C.aviso('Duplicado como «' + nuevo + '»' + (esPrincipal() ? '' : ', solo en ' + elegido().nombre));
 }
 async function borrar(n) {
   const ok = await C.confirmar(`¿Borrar el diseño «${n}»? Se mueve a disenos\\papelera, de donde puedes recuperarlo.`, 'Borrar', true);
@@ -576,10 +656,10 @@ async function borrar(n) {
     miniaturas.delete(n);
     disenos = lista;
     await cargarOrden();
-    if (n === C.E.nombre) { C.marcarSucio(false); await C.cargarLista(lista[0]); await C.abrir(lista[0], { manual: true }); }
+    if (n === C.E.nombre) { C.marcarSucio(false); const { ultimoDiseno } = await window.zm.info(); await C.cargarLista(ultimoDiseno); await C.abrir(ultimoDiseno); }
     if (auto) {
       auto.reglas = auto.reglas.filter((r) => r.diseno !== n);
-      if (auto.predeterminado === n) auto.predeterminado = C.E.nombre;
+      if (auto.predeterminado === n) auto.predeterminado = principal().diseno === n ? lista[0] : principal().diseno;
       await window.zm.guardarAuto(auto);
     }
     pintar();

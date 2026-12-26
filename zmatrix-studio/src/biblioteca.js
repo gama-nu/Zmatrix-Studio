@@ -187,7 +187,10 @@ function sincronizar(datosDir) {
 // Disenos (y papelera) que usan cada ruta: Map ruta -> [{ nombre, papelera }]
 function leerDisenos(disenosDir) {
   const out = [];
-  for (const [dir, papelera] of [[disenosDir, false], [path.join(disenosDir, 'papelera'), true]]) {
+  // disenos/equipos/<id>: versiones de un diseno para un dispositivo (dispositivos.js)
+  let equipos = [];
+  try { equipos = fs.readdirSync(path.join(disenosDir, 'equipos')).flatMap((d) => ['', 'vertical', 'horizontal'].map((o) => [path.join(disenosDir, 'equipos', d, o), false])); } catch (_) {}
+  for (const [dir, papelera] of [[disenosDir, false], ...equipos, [path.join(disenosDir, 'papelera'), true]]) {
     let lista = [];
     try { lista = fs.readdirSync(dir).filter((f) => f.endsWith('.json') && !f.startsWith('.')); } catch (_) { continue; }
     for (const f of lista) {

@@ -228,6 +228,9 @@ class SensoresLHMReintento {
   }
 }
 
+/* Datos que manda la app (motores auxiliares: asi no abren otra vez LibreHardwareMonitor ni PresentMon) */
+const deApp = { valores: {}, leer: async () => deApp.valores };
+
 /* Combina proveedores: el primero que da un valor no nulo gana */
 class Combinado {
   constructor(lista) { this.lista = lista; }
@@ -261,6 +264,7 @@ async function crearSensoresBase(cfg, forzarSim) {
   const url = cfg.lhmUrl || 'http://localhost:8085/data.json';
   const mapa = cfg.mapa || {};
   if (origen === 'sim') return { nombre: 'simulado', lista: [new SensoresSim()] };
+  if (origen === 'app') return { nombre: 'de Zmatrix', lista: [deApp] };
   if (origen === 'os') return { nombre: 'os (sin temperaturas)', lista: [new SensoresOS()] };
   // Si LHM no esta abierto y esta en herramientas\, se inicia solo ("lhm": { "iniciar": false } lo evita)
   let lhmProc = null;
@@ -344,4 +348,4 @@ async function crearSensores(cfg = {}, forzarSim = false, baseDir = process.cwd(
   return { nombre: base.nombre, prov: new Combinado(base.lista), pm };
 }
 
-module.exports = { crearSensores, listarLHM, aplanar, buscarPorNombre, numero, Combinado };
+module.exports = { crearSensores, listarLHM, aplanar, buscarPorNombre, numero, Combinado, deApp };

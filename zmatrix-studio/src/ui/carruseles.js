@@ -1,9 +1,11 @@
 /*
- * Carruseles (pantalla Inicio): listas de disenos que rotan en el LCD cada N segundos, con una
+ * Carruseles (pantalla Inicio): listas de disenos que rotan en el dispositivo elegido cada N segundos, con una
  * transicion entre ellos (deslizar, disolver, rotar...). Solo uno puede estar activo.
  * Prioridad: las alertas, el resumen de partida y las reglas automaticas (juego, musica, horario)
  * se muestran encima; al terminar, el carrusel sigue donde iba.
  */
+import { elegido } from './dispositivos.js';
+import { probarTransicion } from './ajustes-pantalla.js';
 let C = null;
 let estado = { activo: null, carruseles: [], transiciones: [] };
 let obtenerDisenos = () => [];
@@ -28,7 +30,7 @@ export function seccionCarruseles() {
   return C.el('section', { class: 'tarjeta carruseles-sec', 'aria-labelledby': 'tCarruseles' },
     C.el('div', { class: 'tarjeta-cab' }, C.el('h2', { id: 'tCarruseles' }, 'Carruseles'),
       C.el('button', { class: 'control', id: 'btnNuevoCarrusel', onclick: () => editarCarrusel(null) }, '+ Nuevo carrusel')),
-    C.el('p', { class: 'nota' }, 'Varios diseños que se turnan en el LCD con una transición. Las alertas, el resumen de partida y las reglas automáticas se muestran encima; al terminar, el carrusel sigue.'),
+    C.el('p', { class: 'nota' }, 'Varios diseños que se turnan en la pantalla con una transición. Las alertas, el resumen de partida y las reglas automáticas se muestran encima; al terminar, el carrusel sigue.'),
     C.el('div', { class: 'carruseles', id: 'listaCarruseles' }));
 }
 
@@ -109,7 +111,7 @@ function editarCarrusel(original) {
         el('label', { class: 'campo', for: 'carSegundos' }, el('span', {}, 'Cada (segundos)'), segundos),
         el('label', { class: 'campo', for: 'carTransicion' }, el('span', {}, 'Transición'), tipo),
         el('label', { class: 'campo', for: 'carMs' }, el('span', {}, 'Duración (ms)'), ms),
-        el('button', { class: 'control', type: 'button', onclick: () => { leer(); window.zm.probarTransicion(car.transicion, car.disenos); C.aviso('Mira el LCD: ' + nombreTrans(car.transicion.tipo) + ' al siguiente diseño y de regreso'); } }, '▶ Probar en el LCD')),
+        el('button', { class: 'control', type: 'button', onclick: () => { leer(); probarTransicion(C, elegido(), car.transicion, car.disenos); } }, '▶ Probar en ' + elegido().nombre)),
       el('div', { class: 'car-columnas' },
         el('div', {}, el('h3', {}, 'Diseños'), disponibles),
         el('div', {}, el('h3', {}, 'En el carrusel (en este orden)'), lista)),

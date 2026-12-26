@@ -7,7 +7,9 @@
  * Los cambios de FPS, sensores o LHM reinician el motor (el LCD parpadea un instante).
  */
 import { aplicarColor, PRESETS, COLOR_PREDETERMINADO, esColor } from './tema.js';
-import { seccionesPantalla, completarBorrador } from './ajustes-pantalla.js';
+import { pintarCambio, empezarCambio, seccionClima, completarBorrador } from './ajustes-pantalla.js';
+import { seccionWeb } from './pantallas-web.js';
+import { seccionDispositivos } from './dispositivos.js';
 let listaDisenos = [];
 let C = null;
 let datos = null;      // { ajustes, auto, inicioWindows, esWindows, versiones }
@@ -29,6 +31,8 @@ export async function mostrarAjustes() {
   borrador.usb = { ocultarIcono: true, ...(borrador.usb || {}) };
   borrador.actualizaciones = { automaticas: true, ...(borrador.actualizaciones || {}) };
   completarBorrador(borrador);
+  borrador.propios = JSON.parse(JSON.stringify(datos.propios || {}));
+  empezarCambio();
   try { listaDisenos = await window.zm.listarDisenos(); } catch (_) { listaDisenos = []; }
   aplicarColor(datos.ajustes.colorApp);
   pintar();
@@ -37,6 +41,15 @@ export async function mostrarAjustes() {
   timerValores = setInterval(() => { if (C.vista() === 'ajustes') pintarValores(); else clearInterval(timerValores); }, 2000);
   pintarValores();
 }
+
+// La lista de dispositivos cambio con Ajustes abierto. Con otro principal, los ajustes son otros: se leen de nuevo
+export function alCambiarDispositivos(otroPrincipal) {
+  if (!C || C.vista() !== 'ajustes' || !borrador) return;
+  if (!otroPrincipal) { pintarCambio(paraCambio()); return; }
+  const y = C.$('vistaAjustes').scrollTop;
+  mostrarAjustes().then(() => { C.$('vistaAjustes').scrollTop = y; });
+}
+const paraCambio = () => ({ C, borrador, seccion, interruptor, disenos: listaDisenos });
 
 const metricas = () => C.METRICAS.filter(([k]) => METRICAS_SENSOR.includes(k));
 
@@ -175,6 +188,7 @@ function pintar() {
     C.el('div', { class: 'ajustes-cab' }, C.el('h1', {}, 'Ajustes'), C.el('span', { class: 'relleno' }),
       C.el('button', { class: 'control', onclick: () => mostrarAjustes() }, 'Descartar cambios'),
       C.el('button', { class: 'principal', id: 'btnGuardarAjustes', onclick: guardar }, 'Guardar ajustes')),
+    C.el('section', { class: 'cambio', id: 'secCambio', 'aria-label': 'Cambio automático y avisos' }),
     C.el('div', { class: 'ajustes-rejilla' },
       seccion('FPS de juegos', 'Qué cuenta como juego para mostrar los FPS, el modo juego y la regla «Al jugar».',
         C.el('div', { class: 'opciones', role: 'radiogroup', 'aria-label': 'Detección de juegos' },
@@ -201,7 +215,9 @@ function pintar() {
         C.el('label', { class: 'campo ancho', for: 'ajPrevia' }, C.el('span', {}, 'Vista previa en esta ventana'),
           selectPrevia()),
         C.el('p', { class: 'nota' }, 'Solo cambia lo fluida que se ve la vista previa aquí (menos = menos CPU). El LCD siempre va a sus fps.')),
-      ...seccionesPantalla({ C, b: borrador, seccion, interruptor, disenos: listaDisenos, repintar: () => { const y = C.$('vistaAjustes').scrollTop; pintar(); C.$('vistaAjustes').scrollTop = y; } }),
+      seccionWeb({ C, seccion, interruptor }),
+      seccionDispositivos(seccion),
+      seccionClima({ C, b: borrador, seccion, repintar: () => { const y = C.$('vistaAjustes').scrollTop; pintar(); C.$('vistaAjustes').scrollTop = y; } }),
       seccionColor(),
       seccion('Acerca de', null,
         C.el('p', { class: 'mono' }, `Zmatrix Studio ${datos.versiones.app} · motor ${datos.versiones.motor}`),
@@ -216,6 +232,7 @@ function pintar() {
           C.el('button', { class: 'principal', id: 'btnDiagnostico', onclick: crearDiagnostico }, 'Crear diagnóstico'),
           C.el('button', { class: 'control', onclick: () => window.zm.abrirRegistro() }, 'Ver registro')))));
   C.$('ajInicioWin').disabled = !datos.esWindows;
+  pintarCambio(paraCambio());
   pintarListaSensores();
   if (!escuchaActualizacion) { escuchaActualizacion = true; window.zm.on('actualizacion:estado', pintarActualizacion); }
   window.zm.estadoActualizacion().then(pintarActualizacion).catch(() => {});

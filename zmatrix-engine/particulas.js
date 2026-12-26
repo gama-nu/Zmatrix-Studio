@@ -1,4 +1,5 @@
 'use strict';
+const { createCanvas } = require('@napi-rs/canvas');
 /*
  * Generadores de animacion procedural (sin video, sin audio, sin GPU): se calculan y dibujan en
  * CPU cada cuadro. Estilos:
@@ -30,6 +31,9 @@ function aleatorio(semilla) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+const LETRAS_MATRIX = '0123456789ABCDEFZMXRTKΣΦΨΩ<>*+=#@$%&';
+const LARGOS = [6, 9, 12, 15, 18, 21]; // de las columnas que se copian ya escritas
 
 class Sistema {
   constructor(e, W, H) {
@@ -117,6 +121,38 @@ class Sistema {
     const r = this.r;
     return { x: i * this.tam, y: inicial ? r() * this.h * 1.3 - this.h * 0.3 : -r() * this.h * 0.5, v: 60 + r() * 120, largo: 6 + Math.floor(r() * 18), sem: Math.floor(r() * 1e6) };
   }
+  /*
+   * Las columnas ya escritas, para copiarlas enteras. La letra del renglon k avanza de 7 en 7, asi que cada renglon es el
+   * alfabeto corrido: con dos copias por renglon queda la columna que empieza en cada letra, para cada uno de los LARGOS.
+   */
+  columnasMatrix(escala) {
+    const N = LETRAS_MATRIX.length, px = Math.max(1, Math.min(48, Math.round(this.tam * escala)));
+    if (this.hoja && this.hoja.px === px) return this.hoja;
+    const an = N * px, al = Math.ceil(px * 1.3);
+    const alfabeto = (color) => {
+      const l = createCanvas(an, al), c = l.getContext('2d');
+      c.font = `bold ${px}px monospace`;
+      c.textAlign = 'center';
+      c.textBaseline = 'alphabetic';
+      c.fillStyle = color;
+      for (let i = 0; i < N; i++) c.fillText(LETRAS_MATRIX[i], (i + 0.5) * px, px);
+      return l;
+    };
+    const verde = alfabeto(this.colores[0]), cuerpos = createCanvas(an, LARGOS.reduce((a, b) => a + b, 0) * px), c = cuerpos.getContext('2d'), arriba = {};
+    let y = 0;
+    for (const n of LARGOS) {
+      arriba[n] = y;
+      for (let k = n - 1; k > 0; k--) {
+        const corre = (k * 7) % N * px, ry = y + (n - 1 - k) * px;
+        c.globalAlpha = (1 - k / n) * 0.85;
+        c.drawImage(verde, -corre, ry);
+        if (corre) c.drawImage(verde, an - corre, ry);
+      }
+      y += n * px;
+    }
+    this.hoja = { px, al, puntas: alfabeto('#E8FFE8'), cuerpos, arriba };
+    return this.hoja;
+  }
   nuevaBurbuja(inicial) {
     const r = this.r, s = 4 + r() * 18;
     return { x: r() * this.w, y: inicial ? r() * this.h : this.h + s, s, v: 14 + r() * 26 + (22 - s), fase: r() * Math.PI * 2, c: this.colores[Math.floor(r() * this.colores.length)] };
@@ -192,9 +228,9 @@ class Sistema {
         return p.d > lim ? this.nuevaEstrella(false) : p;
       });
     } else if (this.estilo === 'matrix') {
-      this.p = this.p.map((p, i) => {
+      this.p = this.p.map((p) => {
         p.y += p.v * dt;
-        return p.y - p.largo * this.tam > this.h ? this.nuevaColumna(i, false) : p;
+        return p.y - p.largo * this.tam > this.h ? this.nuevaColumna(p.x / this.tam, false) : p; // en su lugar, aunque falten columnas
       });
     } else if (this.estilo === 'burbujas') {
       this.p = this.p.map((p) => {
@@ -248,7 +284,9 @@ class Sistema {
     }
   }
 
-  dibujar(c) {
+  // copias (solo matrix): copiar las columnas de un dibujo ya hecho en vez de escribir cada letra; su valor son los pixeles
+  // por unidad de c. Ayuda a navegadores viejos; en el motor es mas lento que escribir
+  dibujar(c, copias = 0) {
     c.save();
     c.beginPath();
     c.rect(this.x, this.y, this.w, this.h);
@@ -309,19 +347,25 @@ class Sistema {
       }
     } else if (this.estilo === 'matrix') {
       const T = this.tam;
+      const hoja = copias ? this.columnasMatrix(copias) : null, chars = LETRAS_MATRIX;
       c.font = `bold ${T}px monospace`;
       c.textAlign = 'center';
       c.textBaseline = 'alphabetic';
-      const chars = '0123456789ABCDEFZMXRTKΣΦΨΩ<>*+=#@$%&';
       const paso = Math.floor(this.t * 8);
       for (const p of this.p) {
+        if (hoja) {
+          const { px, al } = hoja, n = LARGOS.filter((x) => x <= p.largo).pop();
+          if (p.y - n * T < this.h && p.y > 0) c.drawImage(hoja.cuerpos, (p.sem + Math.floor(paso / 3)) % chars.length * px, hoja.arriba[n], px, n * px, p.x, p.y - n * T, T, n * T);
+          if (p.y - T < this.h && p.y > -T) c.drawImage(hoja.puntas, (p.sem + paso) % chars.length * px, 0, px, al, p.x, p.y - T, T, T * al / px);
+          continue;
+        }
         for (let k = 0; k < p.largo; k++) {
           const y = p.y - k * T;
           if (y < -T || y > this.h + T) continue;
-          const ch = chars[(p.sem + k * 7 + (k === 0 ? paso : Math.floor(paso / 3))) % chars.length];
+          const ch = (p.sem + k * 7 + (k === 0 ? paso : Math.floor(paso / 3))) % chars.length;
           c.globalAlpha = alfa * (k === 0 ? 1 : (1 - k / p.largo) * 0.85);
           c.fillStyle = k === 0 ? '#E8FFE8' : this.colores[0];
-          c.fillText(ch, p.x + T / 2, y);
+          c.fillText(chars[ch], p.x + T / 2, y);
         }
       }
     } else if (this.estilo === 'burbujas') {

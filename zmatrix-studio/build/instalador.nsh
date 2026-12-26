@@ -75,6 +75,9 @@
     ; 2) quitar el inicio con Windows
     nsExec::Exec '"$SYSDIR\schtasks.exe" /Delete /TN "Zmatrix" /F'
     Pop $0
+    ; permiso del firewall de las pantallas web (lo crea la app al encenderlas, ver src/web/firewall.js)
+    nsExec::Exec '"$SYSDIR\netsh.exe" advfirewall firewall delete rule name="Zmatrix Studio (pantallas web)"'
+    Pop $0
     ; 3) los archivos de estado del icono USB en %ProgramData%\Zmatrix (la carpeta solo si queda vacia).
     ;    .NET 10 y PawnIO se quedan: son del sistema y otros programas pueden usarlos.
     ReadEnvStr $2 PROGRAMDATA

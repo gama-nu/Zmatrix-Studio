@@ -30,6 +30,11 @@ const GRANDE = 15 * 1024 * 1024; // un video de fondo mas pesado que esto, o de 
 let indice = [];
 try { indice = JSON.parse(fs.readFileSync(path.join(DATOS, 'media', '.biblioteca.json'), 'utf8')).medios || []; } catch (_) {}
 
+// Los que solo son de un telefono o tablet (config.soloDe) no se publican
+let solos = {};
+try { solos = JSON.parse(fs.readFileSync(path.join(DATOS, 'config.json'), 'utf8')).soloDe || {}; } catch (_) {}
+const publico = (n) => !Object.prototype.hasOwnProperty.call(solos, n);
+
 const cambios = [];
 const iguales = (a, b) => fs.existsSync(b) && Buffer.compare(fs.readFileSync(a), fs.readFileSync(b)) === 0;
 const anotar = (de, a) => {
@@ -57,7 +62,13 @@ async function main() {
   for (const f of fs.readdirSync(origen)) {
     if (!f.endsWith('.json') || (f.startsWith('.') && f !== '.galeria.json')) continue;
     const de = path.join(origen, f), a = path.join(APP, 'disenos', f);
-    if (f.startsWith('.')) { anotar(de, a); continue; }
+    if (!publico(f.slice(0, -5))) continue;
+    if (f.startsWith('.')) {
+      const o = JSON.parse(fs.readFileSync(de, 'utf8').replace(/^\uFEFF/, ''));
+      if (![...o.sueltos, ...o.grupos.flatMap((g) => g.disenos)].every(publico)) escribir(JSON.stringify({ ...o, grupos: o.grupos.map((g) => ({ ...g, disenos: g.disenos.filter(publico) })), sueltos: o.sueltos.filter(publico) }, null, 2) + '\n', a);
+      else anotar(de, a);
+      continue;
+    }
     let d; try { d = JSON.parse(fs.readFileSync(de, 'utf8').replace(/^﻿/, '')); } catch (_) { anotar(de, a); continue; }
     let cambiado = false;
     const rutas = [[d.fondo, 'ruta'], ...(d.elementos || []).flatMap((e) => [[e, 'ruta'], [e, 'imagen'], [e, 'video']])];

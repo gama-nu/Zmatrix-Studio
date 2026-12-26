@@ -503,8 +503,9 @@ class Visualizador {
     // 1) la imagen anterior, un poco mas cerca, girada y desvanecida: el "tunel"
     k.globalCompositeOperation = 'source-over';
     k.globalAlpha = 1;
-    k.fillStyle = 'rgba(0,0,0,1)';
-    k.fillRect(0, 0, w, h);
+    // sobre un lienzo transparente (pantallas web) el negro taparia el fondo
+    if (e.transparente) k.clearRect(0, 0, w, h);
+    else { k.fillStyle = 'rgba(0,0,0,1)'; k.fillRect(0, 0, w, h); }
     k.save();
     k.translate(w / 2, h / 2);
     k.rotate((0.012 + this.graves * 0.03) * vel * Math.sin(this.t * 0.21 + 1));

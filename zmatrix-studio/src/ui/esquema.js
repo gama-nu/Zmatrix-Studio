@@ -92,20 +92,20 @@ const suave = { c: 'num', k: 'suave', etq: 'Transición (s)', paso: 0.05, min: 0
 
 // Al cambiar de estilo: circular se ubica por su centro, los demas por su esquina; cada uno con un tamano util
 const CENTRADOS = new Set(['circular', 'anillos', 'espiral']); // se ubican por su centro
-function cambioEstiloMusica(e, viejo, l) {
+function cambioEstiloMusica(e, viejo, l, L = { ancho: 480, alto: 480 }) {
   const caja = l || { x: e.x || 0, y: e.y || 0, ancho: e.ancho || 400, alto: e.alto || 140 };
   const cx = caja.x + caja.ancho / 2, cy = caja.y + caja.alto / 2;
   if (CENTRADOS.has(e.estilo)) {
     if (!CENTRADOS.has(viejo)) { e.x = Math.round(cx); e.y = Math.round(cy); }
     if (e.estilo === 'circular') { e.radio = Math.min(e.radio || 70, 150); e.largo = e.largo || 80; e.barras = Math.max(e.barras || 0, 64); }
     else e.radio = e.estilo === 'anillos' ? 220 : 200;
-    if (viejo === 'tunel') { e.x = 240; e.y = 240; }
-  } else if (['tunel', 'synthwave', 'plasma'].includes(e.estilo)) { e.x = 0; e.y = 0; e.ancho = 480; e.alto = 480; }
-  else if (e.estilo === 'aurora' || e.estilo === 'montanas') { e.x = 0; e.ancho = 480; e.alto = e.estilo === 'aurora' ? 340 : 320; e.y = e.estilo === 'aurora' ? 0 : 160; }
+    if (viejo === 'tunel') { e.x = L.ancho / 2; e.y = L.alto / 2; }
+  } else if (['tunel', 'synthwave', 'plasma'].includes(e.estilo)) { e.x = 0; e.y = 0; e.ancho = L.ancho; e.alto = L.alto; }
+  else if (e.estilo === 'aurora' || e.estilo === 'montanas') { e.x = 0; e.ancho = L.ancho; e.alto = Math.round(L.alto * (e.estilo === 'aurora' ? 0.71 : 0.667)); e.y = e.estilo === 'aurora' ? 0 : L.alto - e.alto; }
   else {
     const venia = CENTRADOS.has(viejo) || ['tunel', 'synthwave', 'plasma', 'aurora', 'montanas'].includes(viejo);
-    if (venia || !e.ancho) { e.ancho = e.estilo === 'fuego' ? 480 : e.estilo === 'puntos' ? 420 : 400; e.alto = e.estilo === 'fuego' ? 280 : e.estilo === 'led' || e.estilo === 'puntos' ? 220 : 140; }
-    if (venia) { e.x = Math.round(Math.max(0, Math.min(480 - e.ancho, cx - e.ancho / 2))); e.y = Math.round(Math.max(0, Math.min(480 - e.alto, cy - e.alto / 2))); }
+    if (venia || !e.ancho) { e.ancho = e.estilo === 'fuego' ? L.ancho : e.estilo === 'puntos' ? 420 : 400; e.alto = e.estilo === 'fuego' ? 280 : e.estilo === 'led' || e.estilo === 'puntos' ? 220 : 140; }
+    if (venia) { e.x = Math.round(Math.max(0, Math.min(L.ancho - e.ancho, cx - e.ancho / 2))); e.y = Math.round(Math.max(0, Math.min(L.alto - e.alto, cy - e.alto / 2))); }
     if (e.estilo === 'barras' && e.barras > 128) e.barras = 32;
     if (e.estilo === 'led' && (e.barras || 0) > 64) e.barras = 16;
   }

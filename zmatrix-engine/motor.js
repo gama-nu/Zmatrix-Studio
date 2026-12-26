@@ -22,7 +22,6 @@ const { existeOptimizada } = require('./optimizar');
 
 const W = 480;
 const H = 480;
-const FRAME_BYTES = W * H * 4;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const FPS_MAX = 60;
 
@@ -253,6 +252,9 @@ function normalizarDiseno(d) {
   if (typeof fps === 'number' && fps > FPS_MAX) console.warn(`Aviso: "fps": ${fps} se limita a ${FPS_MAX}.`);
   x.brillo = Math.min(100, Math.max(0, Number(x.brillo)));
   if (!Number.isFinite(x.brillo)) x.brillo = 100;
+  // forma de la pantalla (disenos para otros dispositivos). Sin "lienzo": 480x480, el LCD
+  const l = x.lienzo;
+  if (l) x.lienzo = { ancho: Math.round(Math.min(1920, Math.max(160, Number(l.ancho) || W))), alto: Math.round(Math.min(1920, Math.max(160, Number(l.alto) || H))) };
   x.angulo = [0, 90, 180, 270].includes(Number(x.angulo)) ? Number(x.angulo) : 0;
   if (!Array.isArray(x.elementos)) x.elementos = [];
   return x;
@@ -285,6 +287,7 @@ class Motor {
     this.fondoImg = null;      // canvas con la imagen de fondo ya ajustada
     this.imagenes = new Map(); // cache de imagenes de elementos
     this.datos = {};
+    this.pedido = {};          // ver pedir()
     this.externos = {};        // datos que manda la app (p. ej. niveles de audio)
     this.cuadroExterno = null; // fondo "externo": la app manda los pixeles (p. ej. un visualizador)
     this.suavizados = new Map(); // valores animados por metrica
@@ -293,9 +296,23 @@ class Motor {
     this.visualizadores = new Map(); // visualizaciones de musica (por id o indice)
     this.estIconos = new Map();      // estado de animacion de los iconos (giro, pulso, nivel)
     this.audio = null;               // ultimo audio recibido de la app { bandas, onda, nivel, silencio, t }
-    this.canvas = createCanvas(W, H);
-    this.ctx = this.canvas.getContext('2d');
+    this.formaLibre = !!opc.formaLibre; // respeta "lienzo"; el motor del LCD no: siempre es de 480x480
+    this.W = W; this.H = H;
     this.cargarDiseno();
+    this.ponerTamano();
+  }
+
+  // El lienzo toma la forma que pide el diseno. Devuelve true si cambio.
+  ponerTamano() {
+    const l = (this.formaLibre && this.diseno.lienzo) || { ancho: W, alto: H };
+    if (this.canvas && l.ancho === this.W && l.alto === this.H) return false;
+    this.W = l.ancho; this.H = l.alto;
+    this.canvas = createCanvas(this.W, this.H);
+    this.ctx = this.canvas.getContext('2d');
+    this.lienzoViejo = this.lienzoNuevo = this.trans = this.jpegNegro = this.ultPx = null;
+    this.sistemas.clear();
+    this.visualizadores.clear();
+    return true;
   }
 
   /* --- diseno --- */
@@ -314,9 +331,10 @@ class Motor {
   // elemento en el editor no reinicia el video. Si algo falla, se queda el diseno anterior.
   async aplicarDiseno(nuevo) {
     const previo = this.diseno;
-    const clave = (d) => JSON.stringify([d.fondo, d.fps]);
+    const clave = (d) => JSON.stringify([d.fondo, d.fps, this.formaLibre ? d.lienzo : 0]);
     try {
       this.diseno = nuevo;
+      this.ponerTamano();
       if (!previo || clave(previo) !== clave(nuevo)) await this.prepararFondo();
       await this.cargarImagenesDiseno(nuevo);
       this.revisarMedios();
@@ -325,6 +343,7 @@ class Motor {
       return true;
     } catch (e) {
       this.diseno = previo;
+      this.ponerTamano();
       throw e;
     }
   }
@@ -335,14 +354,14 @@ class Motor {
     const tr = opc.transicion;
     let viejo = null;
     if (tr && tr.tipo && tr.tipo !== 'ninguna' && this.canvas && this.tFrame) {
-      viejo = this.lienzoViejo || (this.lienzoViejo = createCanvas(W, H));
+      viejo = this.lienzoViejo || (this.lienzoViejo = createCanvas(this.W, this.H));
       const k = viejo.getContext('2d');
-      k.clearRect(0, 0, W, H);
+      k.clearRect(0, 0, this.W, this.H);
       k.drawImage(this.canvas, 0, 0);
     }
     this.disenoMem = obj;
     await this.aplicarDiseno(normalizarDiseno(JSON.parse(JSON.stringify(obj))));
-    if (viejo) this.trans = { tipo: tr.tipo, ms: Math.max(150, Math.min(4000, Number(tr.ms) || 700)), t0: performance.now(), viejo };
+    if (viejo && viejo.width === this.W && viejo.height === this.H) this.trans = { tipo: tr.tipo, ms: Math.max(150, Math.min(4000, Number(tr.ms) || 700)), t0: performance.now(), viejo };
   }
 
   /*
@@ -356,9 +375,9 @@ class Motor {
     const t = Math.min(1, (performance.now() - tr.t0) / tr.ms);
     if (t >= 1) { this.trans = null; return; }
     const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; // suave al inicio y al final
-    const nuevo = this.lienzoNuevo || (this.lienzoNuevo = createCanvas(W, H));
+    const nuevo = this.lienzoNuevo || (this.lienzoNuevo = createCanvas(this.W, this.H));
     const kn = nuevo.getContext('2d');
-    kn.clearRect(0, 0, W, H);
+    kn.clearRect(0, 0, this.W, this.H);
     kn.drawImage(this.canvas, 0, 0);
     const c = this.ctx, v = tr.viejo;
     c.save();
@@ -366,19 +385,19 @@ class Motor {
     c.globalAlpha = 1;
     c.globalCompositeOperation = 'source-over';
     c.fillStyle = '#000';
-    c.fillRect(0, 0, W, H);
-    const centrado = (img, esc, ang, alfa, ex = esc) => { c.save(); c.globalAlpha = alfa; c.translate(W / 2, H / 2); c.rotate(ang); c.scale(ex, esc); c.drawImage(img, -W / 2, -H / 2); c.restore(); };
+    c.fillRect(0, 0, this.W, this.H);
+    const centrado = (img, esc, ang, alfa, ex = esc) => { c.save(); c.globalAlpha = alfa; c.translate(this.W / 2, this.H / 2); c.rotate(ang); c.scale(ex, esc); c.drawImage(img, -this.W / 2, -this.H / 2); c.restore(); };
     switch (tr.tipo) {
       case 'desvanecer': if (e < 0.5) centrado(v, 1, 0, 1 - e * 2); else centrado(nuevo, 1, 0, e * 2 - 1); break;
-      case 'deslizar': c.drawImage(v, -e * W, 0); c.drawImage(nuevo, W - e * W, 0); break;
-      case 'deslizarArriba': c.drawImage(v, 0, -e * H); c.drawImage(nuevo, 0, H - e * H); break;
-      case 'empujar': c.drawImage(v, 0, 0); c.fillStyle = 'rgba(0,0,0,' + e * 0.6 + ')'; c.fillRect(0, 0, W, H); c.drawImage(nuevo, W - e * W, 0); break;
+      case 'deslizar': c.drawImage(v, -e * this.W, 0); c.drawImage(nuevo, this.W - e * this.W, 0); break;
+      case 'deslizarArriba': c.drawImage(v, 0, -e * this.H); c.drawImage(nuevo, 0, this.H - e * this.H); break;
+      case 'empujar': c.drawImage(v, 0, 0); c.fillStyle = 'rgba(0,0,0,' + e * 0.6 + ')'; c.fillRect(0, 0, this.W, this.H); c.drawImage(nuevo, this.W - e * this.W, 0); break;
       case 'zoom': centrado(nuevo, 0.85 + 0.15 * e, 0, e); centrado(v, 1 + 0.35 * e, 0, 1 - e); break;
       case 'rotar': if (e < 0.5) centrado(v, 1 - e * 1.6, e * Math.PI, 1 - e * 2); else centrado(nuevo, 0.2 + (e - 0.5) * 1.6, -(1 - e) * Math.PI, e * 2 - 1); break;
       case 'voltear': if (e < 0.5) centrado(v, 1, 0, 1, Math.max(0.001, 1 - e * 2)); else centrado(nuevo, 1, 0, 1, Math.max(0.001, e * 2 - 1)); break;
-      case 'barrido': c.drawImage(v, 0, 0); c.save(); c.beginPath(); c.rect(0, 0, e * W, H); c.clip(); c.drawImage(nuevo, 0, 0); c.restore(); break;
-      case 'circulo': c.drawImage(v, 0, 0); c.save(); c.beginPath(); c.arc(W / 2, H / 2, e * 340, 0, Math.PI * 2); c.clip(); c.drawImage(nuevo, 0, 0); c.restore(); break;
-      case 'persiana': { c.drawImage(v, 0, 0); c.save(); c.beginPath(); const n = 8, h = H / n; for (let k = 0; k < n; k++) c.rect(0, k * h, W, h * e); c.clip(); c.drawImage(nuevo, 0, 0); c.restore(); break; }
+      case 'barrido': c.drawImage(v, 0, 0); c.save(); c.beginPath(); c.rect(0, 0, e * this.W, this.H); c.clip(); c.drawImage(nuevo, 0, 0); c.restore(); break;
+      case 'circulo': c.drawImage(v, 0, 0); c.save(); c.beginPath(); c.arc(this.W / 2, this.H / 2, e * (Math.hypot(this.W, this.H) / 2 + 1), 0, Math.PI * 2); c.clip(); c.drawImage(nuevo, 0, 0); c.restore(); break;
+      case 'persiana': { c.drawImage(v, 0, 0); c.save(); c.beginPath(); const n = 8, h = this.H / n; for (let k = 0; k < n; k++) c.rect(0, k * h, this.W, h * e); c.clip(); c.drawImage(nuevo, 0, 0); c.restore(); break; }
       default: c.drawImage(nuevo, 0, 0); c.globalAlpha = 1 - e; c.drawImage(v, 0, 0); // disolver
     }
     c.restore();
@@ -390,8 +409,8 @@ class Motor {
   // Para la app: fondo "externo" (Buffer RGBA de 480x480), p. ej. un visualizador dibujado en la app
   setCuadroExterno(rgba) {
     if (!rgba) { this.cuadroExterno = null; return; }
-    if (rgba.length !== FRAME_BYTES) throw new Error('El cuadro externo debe ser RGBA de 480x480 (' + FRAME_BYTES + ' bytes)');
-    this.cuadroExterno = new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, FRAME_BYTES), W, H);
+    if (rgba.length !== this.W * this.H * 4) throw new Error('El cuadro externo debe ser RGBA de 480x480 (' + this.W * this.H * 4 + ' bytes)');
+    this.cuadroExterno = new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, this.W * this.H * 4), this.W, this.H);
   }
 
   ruta(p) {
@@ -534,6 +553,12 @@ class Motor {
   cuantosFijos() { return this.capaFija().set.size; }
 
   /* --- fondo --- */
+  // Parte del lienzo que cubre el fondo: todo, salvo que el diseno pida otra cosa ("Entero y centrado", ver formas.js)
+  zonaFondo() {
+    const z = this.formaLibre && this.diseno.fondo.zona;
+    if (!z) return { x: 0, y: 0, ancho: this.W, alto: this.H };
+    return { x: Math.round(z.x) || 0, y: Math.round(z.y) || 0, ancho: Math.max(2, Math.round(z.ancho) || this.W), alto: Math.max(2, Math.round(z.alto) || this.H) };
+  }
   async prepararFondo() {
     if (this.lector) { this.lector.detener(); this.lector = null; }
     this.ultimoFrame = null;
@@ -554,11 +579,12 @@ class Motor {
       // mostrar por numero de cuadro (exacto). El filtro fps de ffmpeg usa marcas de tiempo y con
       // archivos de tiempos redondeados elige cuadros de forma irregular aun con divisores exactos.
       // Copia ya recortada a 480x480 (la crea la app al guardar): se decodifica con mucha menos CPU
-      const opt = f.optimizar === false ? null : existeOptimizada(ruta, f, this.datosDir || this.baseDir);
+      const opt = f.optimizar === false || this.W !== W || this.H !== H || f.zona ? null : existeOptimizada(ruta, f, this.datosDir || this.baseDir);
       this.usaOptimizado = !!opt;
+      const z = this.zonaFondo();
       this.lector = opt
         ? new LectorVideo({ ruta: opt, fps: this.fpsFuente ? null : this.fpsObjetivo(), ajuste: 'estirar', recorte: null })
-        : new LectorVideo({ ruta, fps: this.fpsFuente ? null : this.fpsObjetivo(), ajuste: f.ajuste, recorte: f.recorte, inicio: Number(f.inicio) > 0 ? Number(f.inicio) : 0 });
+        : new LectorVideo({ ruta, fps: this.fpsFuente ? null : this.fpsObjetivo(), ajuste: f.ajuste, recorte: f.recorte, inicio: Number(f.inicio) > 0 ? Number(f.inicio) : 0, ancho: z.ancho, alto: z.alto });
       this.lector.iniciar();
       this.idxFuente = -1; // ultimo cuadro del archivo ya leido
       this.kEnvio = 0;     // envios hechos con este fondo
@@ -567,6 +593,7 @@ class Motor {
       if (!fs.existsSync(ruta)) return; // archivo borrado o movido: fondo negro; revisarFaltantes() avisa a la app
       let img;
       try { img = await loadImage(ruta); } catch (e) { console.warn('Aviso: no pude abrir la imagen de fondo ' + ruta + ': ' + e.message); return; }
+      const { ancho: W, alto: H } = this.zonaFondo();
       const c = createCanvas(W, H);
       const x = c.getContext('2d');
       x.fillStyle = '#000';
@@ -635,13 +662,16 @@ class Motor {
     return d.elementos.some((e) => e.activo !== false && (e.tipo === 'cancion' || e.tipo === 'portada' || e.metrica === 'cancionProgreso'
       || (e.visibleSi && e.visibleSi.metrica === 'cancionProgreso') || (e.ocultarSi && e.ocultarSi.metrica === 'cancionProgreso')));
   }
+  // Lo que necesitan las pantallas web aunque el diseno del LCD no lo muestre: { clima, medios }
+  pedir(que) { this.pedido = que || {}; this.revisarMedios(); }
   usaClima(d = this.diseno) {
+    const esClima = (x) => !!x && String(x.metrica || '').startsWith('clima');
     return d.elementos.some((e) => e.activo !== false && (e.tipo === 'clima' || (e.tipo === 'escena' && (!e.condicion || e.condicion === 'auto' || !e.dia || e.dia === 'auto'))
-      || (e.metrica && String(e.metrica).startsWith('clima'))));
+      || esClima(e) || esClima(e.visibleSi) || esClima(e.ocultarSi)));
   }
   revisarClima() {
     const c = (this.diseno.sensores || {}).clima || {};
-    const clave = this.usaClima() ? (this.simSensores ? 'sim' : c.lat + ',' + c.lon) : '';
+    const clave = this.usaClima() || this.pedido.clima ? (this.simSensores ? 'sim' : c.lat + ',' + c.lon) : '';
     if (clave === this.claveClima) return;
     this.claveClima = clave;
     if (this.clima) { this.clima.detener(); this.clima = null; }
@@ -649,7 +679,7 @@ class Motor {
   }
   revisarMedios() {
     this.revisarClima();
-    const hace = this.usaMedios();
+    const hace = this.usaMedios() || !!this.pedido.medios;
     if (hace && !this.medios) { this.medios = new Medios({ sim: this.simSensores }); this.medios.iniciar(); }
     else if (!hace && this.medios) { this.medios.detener(); this.medios = null; this.portadaImg = null; this.vPortadaImg = -1; }
   }
@@ -983,7 +1013,7 @@ class Motor {
       let r;
       switch (e.tipo) {
         case 'texto': r = deTexto(e, String(e.texto || ''), e.tam || 40, e.fuente); break;
-        case 'hora': r = deTexto(e, formatearFecha(e.formato || 'hh:mm', new Date(), e.idioma), e.tam || 40, e.fuente); break;
+        case 'hora': r = deTexto(e, formatearFecha(e.formato || 'hh:mm', this.fechaMuestra || new Date(), e.idioma), e.tam || 40, e.fuente); break;
         case 'valor': { const v = this.medirValor(e); r = deTexto(e, v.num, v.tam, v.fuente, v.total, { txt: v.suf, tam: v.tamSuf, fuente: e.fuenteSufijo || v.fuente }); break; }
         case 'metrica': { const t = e.tam || 80; r = caja(e.x, e.y - t * 0.38, t * 2.2, t * 1.35); break; }
         case 'arco': { const rr = (e.radio || 60) + (e.grosor || 10) / 2; r = caja(e.x - rr, e.y - rr, rr * 2, rr * 2); break; }
@@ -1012,13 +1042,13 @@ class Motor {
           r = caja(e.x - w / 2, e.y - h / 2, w, h);
           break;
         }
-        case 'particulas': case 'escena': r = caja(e.x || 0, e.y || 0, e.ancho || W, e.alto || H); break;
+        case 'particulas': case 'escena': r = caja(e.x || 0, e.y || 0, e.ancho || this.W, e.alto || this.H); break;
         case 'analogico': { const t = e.tam || 300; r = caja((e.x != null ? e.x : 240) - t / 2, (e.y != null ? e.y : 240) - t / 2, t, t); break; }
         case 'icono': { const t = (e.tam || 64) * (e.animacion === 'latir' ? 1.16 : 1); r = caja((e.x != null ? e.x : 240) - t / 2, (e.y != null ? e.y : 240) - t / 2, t, t); break; }
         case 'musica': {
           if (e.estilo === 'circular') { const R = (e.radio || 70) + (e.largo || 80); r = caja((e.x != null ? e.x : 240) - R, (e.y != null ? e.y : 240) - R, 2 * R, 2 * R); }
           else if (e.estilo === 'anillos' || e.estilo === 'espiral') { const R = (e.radio || (e.estilo === 'anillos' ? 220 : 200)) + 6; r = caja((e.x != null ? e.x : 240) - R, (e.y != null ? e.y : 240) - R, 2 * R, 2 * R); }
-          else { const llena = ['tunel', 'synthwave', 'plasma'].includes(e.estilo); r = caja(e.x || 0, e.y || 0, e.ancho || (llena || e.estilo === 'aurora' || e.estilo === 'montanas' ? W : 400), e.alto || (llena ? H : 140)); }
+          else { const llena = ['tunel', 'synthwave', 'plasma'].includes(e.estilo); r = caja(e.x || 0, e.y || 0, e.ancho || (llena || e.estilo === 'aurora' || e.estilo === 'montanas' ? this.W : 400), e.alto || (llena ? this.H : 140)); }
           break;
         }
         default: r = caja(e.x || 0, e.y || 0, 0, 0);
@@ -1134,8 +1164,8 @@ class Motor {
         // se recrea solo si cambia lo que define a las particulas; moverlo no reinicia la animacion
         const k = this.claveElemento(e, i) + '|' + JSON.stringify([e.estilo, e.cantidad, e.semilla, e.colores]);
         let sis = this.sistemas.get(k);
-        if (!sis) { sis = new Sistema(e, W, H); this.sistemas.set(k, sis); }
-        Object.assign(sis, { x: e.x || 0, y: e.y || 0, w: e.ancho || W, h: e.alto || H, vel: e.velocidad != null ? e.velocidad : 1 });
+        if (!sis) { sis = new Sistema(e, this.W, this.H); this.sistemas.set(k, sis); }
+        Object.assign(sis, { x: e.x || 0, y: e.y || 0, w: e.ancho || this.W, h: e.alto || this.H, vel: e.velocidad != null ? e.velocidad : 1 });
         if (e.distancia) sis.distancia = e.distancia;
         sis.avanzar(this.dtAnim || 0);
         sis.dibujar(c);
@@ -1164,7 +1194,7 @@ class Motor {
         let vis = this.visualizadores.get(this.claveElemento(e, i));
         if (!vis) { vis = new Visualizador(); this.visualizadores.set(this.claveElemento(e, i), vis); }
         if (this.dtAnim) vis.avanzar(this.dtAnim, this.audioActual(), e);
-        vis.dibujar(c, e, W, H);
+        vis.dibujar(c, e, this.W, this.H);
         break;
       }
       case 'forma': {
@@ -1228,7 +1258,7 @@ class Motor {
         // fondo animado del clima; se recrea solo si cambia su tamano o su semilla (moverlo no lo reinicia)
         const k = this.claveElemento(e, i) + '|escena|' + JSON.stringify([e.ancho, e.alto, e.semilla]);
         let esc = this.sistemas.get(k);
-        if (!esc) { esc = new EscenaClima(e, W, H); this.sistemas.set(k, esc); }
+        if (!esc) { esc = new EscenaClima(e, this.W, this.H); this.sistemas.set(k, esc); }
         const { cond, noche } = condicionEscena(e, this.clima ? this.clima.datos : null);
         if (!this.animPausadas) esc.avanzar(this.dtAnim || 0, e.velocidad != null ? e.velocidad : 1);
         c.save();
@@ -1507,9 +1537,9 @@ class Motor {
         c.drawImage(this.cacheFija.lienzo, 0, 0);
       } else {
         this.dibujarBase(c, redibujo, null, fija.set, true);
-        const lienzo = (this.cacheFija && this.cacheFija.lienzo) || createCanvas(W, H);
+        const lienzo = (this.cacheFija && this.cacheFija.lienzo) || createCanvas(this.W, this.H);
         const k = lienzo.getContext('2d');
-        k.clearRect(0, 0, W, H);
+        k.clearRect(0, 0, this.W, this.H);
         k.drawImage(this.canvas, 0, 0);
         this.cacheFija = { clave: fija.clave, lienzo };
       }
@@ -1536,14 +1566,14 @@ class Motor {
 
   // Fondo + elementos (ver dibujarLista). Sin "indices" y solo=false: todos menos "ocultar".
   dibujarBase(c, redibujo, ocultar, indices, solo) {
-    const f = this.diseno.fondo;
+    const f = this.diseno.fondo, z = this.zonaFondo();
     c.globalAlpha = 1;
     c.fillStyle = f.color || '#000000';
-    c.fillRect(0, 0, W, H);
+    c.fillRect(0, 0, this.W, this.H);
     if (f.tipo === 'externo') {
       if (this.cuadroExterno) c.putImageData(this.cuadroExterno, 0, 0);
     } else if (this.lector && redibujo) {
-      if (this.ultimoFrame) c.putImageData(this.ultimoFrame, 0, 0);
+      if (this.ultimoFrame) c.putImageData(this.ultimoFrame, z.x, z.y);
     } else if (this.lector) {
       let buf = null;
       if (this.animPausadas && this.ultimoFrame) {
@@ -1563,10 +1593,10 @@ class Motor {
         buf = this.lector.siguiente();
         if (!buf && this.ultimoFrame) this.repetidos++;
       }
-      if (buf) this.ultimoFrame = new ImageData(new Uint8ClampedArray(buf.buffer, buf.byteOffset, FRAME_BYTES), W, H);
-      if (this.ultimoFrame) c.putImageData(this.ultimoFrame, 0, 0);
+      if (buf) this.ultimoFrame = new ImageData(new Uint8ClampedArray(buf.buffer, buf.byteOffset, z.ancho * z.alto * 4), z.ancho, z.alto);
+      if (this.ultimoFrame) c.putImageData(this.ultimoFrame, z.x, z.y);
     } else if (this.fondoImg) {
-      c.drawImage(this.fondoImg, 0, 0);
+      c.drawImage(this.fondoImg, z.x, z.y);
     }
     if (solo) this.dibujarLista(c, indices, true);
     else this.dibujarLista(c, ocultar, false);
@@ -1618,7 +1648,7 @@ class Motor {
 
   renderJPEG() {
     if (this.pantalla && this.pantalla.negro) {
-      if (!this.jpegNegro) { const k = createCanvas(W, H); const g = k.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, W, H); this.jpegNegro = k.toBuffer('image/jpeg', 80); }
+      if (!this.jpegNegro) { const k = createCanvas(this.W, this.H); const g = k.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, this.W, this.H); this.jpegNegro = k.toBuffer('image/jpeg', 80); }
       return this.jpegNegro;
     }
     this.dibujarFrame();

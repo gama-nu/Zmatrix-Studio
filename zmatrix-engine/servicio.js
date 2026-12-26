@@ -4,7 +4,7 @@
  * nunca se trabe mientras se dibuja a 24 fps. Se controla con mensajes.
  *
  * App -> servicio  { cmd, ... }
- *   iniciar      { diseno, baseDir, datosDir, sim, simJuego, previaFps }   arranca motor + LCD
+ *   iniciar      { diseno, baseDir, datosDir, sim, simJuego, previaFps, sinLcd }   arranca motor + LCD (sinLcd: solo dibuja)
  *   diseno       { diseno }        reemplaza el diseno (moverse en el editor no reinicia el video)
  *   lcd          { activo }        enviar o no al LCD (la vista previa sigue igual)
  *   previa       { activa, fps }   mandar o no cuadros de vista previa a la app
@@ -12,8 +12,10 @@
  *   ocultarPrevia { indice|[..]|null } vista previa sin esos elementos (arrastre en la app)
  *   recargarFondo {}               vuelve a abrir el fondo (usa la copia optimizada si ya existe)
  *   datos        { datos }         datos externos, p. ej. { audioGraves: 40 } (audio en el futuro)
+ *   sensoresApp  { datos }         sensores leidos por otro motor (diseno.sensores.origen = 'app')
+ *   pedir        { que }           { clima, medios }: leerlos aunque el diseno no los use (pantallas web)
  *   cuadro       { rgba }          fondo "externo": Buffer RGBA 480x480 (visualizador de la app)
- *   consulta     { id, que }       que = 'limites' | 'sensores' | 'listaSensores' | 'lcd' | 'fuentes' -> respuesta
+ *   consulta     { id, que }       que = 'limites' | 'sensores' | 'entorno' | 'portada' | 'listaSensores' | 'lcd' | 'fuentes' -> respuesta
  *   detener      {}                cierra todo y termina el proceso
  *
  * Servicio -> app  { ev, ... }
@@ -54,10 +56,11 @@ async function iniciar(m) {
     const Mod = require(process.env.ZMATRIX_USB_MODULO);
     usbLib = global.__usbFalso = new Mod.UsbFalso();
   }
+  if (m.sinLcd) enLcd = false; // motor auxiliar: solo dibuja para la app
   lcd = new ConexionLCD({ usbLib });
   lcd.on('estado', (usb, motivo) => enviar({ ev: 'estado', usb, motivo }));
   if (m.previaFps) previa.fps = m.previaFps;
-  motor = new Motor(m.diseno || {}, { baseDir: m.baseDir || path.join(__dirname), datosDir: m.datosDir || null, simSensores: !!m.sim, simJuego: !!m.simJuego });
+  motor = new Motor(m.diseno || {}, { baseDir: m.baseDir || path.join(__dirname), datosDir: m.datosDir || null, simSensores: !!m.sim, simJuego: !!m.simJuego, formaLibre: !!m.sinLcd });
   motor.alCambiarModo = (ahorro) => enviar({ ev: 'modo', ahorro });
   motor.alFaltarMedio = (archivos) => enviar({ ev: 'faltan', archivos }); // la app avisa (el motor sigue, en negro)
   await motor.iniciar();
@@ -95,6 +98,11 @@ async function consulta(m) {
     let datos;
     if (m.que === 'limites') datos = motor.limites();
     else if (m.que === 'sensores') { datos = { ...motor.datos }; delete datos.todos; }
+    else if (m.que === 'entorno') { // clima y cancion, para las pantallas web
+      const s = motor.medios;
+      datos = { clima: motor.clima ? motor.clima.datos : {}, cancion: s ? { ...s.actual, progreso: s.progreso(), portada: s.portada ? s.marca + '-' + s.vPortada : null } : null };
+    }
+    else if (m.que === 'portada') datos = motor.medios ? motor.medios.portada : null;
     else if (m.que === 'lcd') datos = { estado: lcd.estado, motivo: lcd.motivo, brillo: lcd.brillo, angulo: lcd.angulo, reconexiones: lcd.reconexiones, enviando: enLcd };
     else if (m.que === 'fuentes') {
       // incluidas: las de la carpeta fuentes/ (con su archivo, para mostrarlas en la app); sistema: el resto
@@ -121,6 +129,7 @@ async function consulta(m) {
       }
     }
     else if (m.que === 'miniatura') datos = await miniatura(m.diseno, m.tam || 240);
+    else if (m.que === 'forma') datos = await require('./formas').darForma(m.diseno, m.forma, m.modo, { cacheTinta: motor.cacheTinta || (motor.cacheTinta = new Map()), baseDir: motor.baseDir, datosDir: motor.datosDir });
     else if (m.que === 'listaSensores') datos = (motor.datos.todos || []).map((s) => ({ nombre: s.n, valor: s.v }));
     else throw new Error('consulta desconocida: ' + m.que);
     enviar({ ev: 'respuesta', id: m.id, datos });
@@ -139,7 +148,7 @@ function miniatura(diseno, tam) {
   const trabajo = colaMiniaturas.then(async () => {
     const { Motor } = require('./motor');
     const { createCanvas, loadImage } = require('@napi-rs/canvas');
-    const m = new Motor(diseno, { baseDir: motor.baseDir, datosDir: motor.datosDir, simSensores: true });
+    const m = new Motor(diseno, { baseDir: motor.baseDir, datosDir: motor.datosDir, simSensores: true, formaLibre: true });
     let ult = null;
     try {
       await m.iniciar();
@@ -148,8 +157,9 @@ function miniatura(diseno, tam) {
     } finally { try { await m.cerrar(); } catch (_) {} }
     if (!ult) ult = m.renderJPEG();
     const img = await loadImage(ult);
-    const c = createCanvas(tam, tam);
-    c.getContext('2d').drawImage(img, 0, 0, tam, tam);
+    const k = tam / Math.min(img.width, img.height); // tam: el lado corto
+    const c = createCanvas(Math.round(img.width * k), Math.round(img.height * k));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
     return c.toBuffer('image/jpeg', 82).toString('base64');
   });
   colaMiniaturas = trabajo.catch(() => {});
@@ -183,6 +193,8 @@ process.on('message', async (m) => {
         break;
       }
       case 'datos': motor.setDatosExternos(m.datos || {}); break;
+      case 'sensoresApp': require('./sensores').deApp.valores = m.datos || {}; break;
+      case 'pedir': motor.pedir(m.que); break;
       case 'cuadro': motor.setCuadroExterno(m.rgba ? Buffer.from(m.rgba) : null); break;
       case 'consulta': await consulta(m); break;
       case 'detener': await detener(); break;

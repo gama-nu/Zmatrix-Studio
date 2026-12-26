@@ -38,7 +38,11 @@
   </div>
   <span id="sucio" class="sucio" title="Cambios sin guardar" hidden>●</span>
   <div class="relleno"></div>
-  <div id="pildora" class="pildora"><span id="punto" class="punto"></span><span id="estadoTxt">Iniciando…</span></div>
+  <div class="menu-cont disp-menu">
+    <button id="pildora" class="pildora" type="button" aria-haspopup="menu" aria-expanded="false" aria-describedby="hoverDisp"><span id="punto" class="punto"></span><span id="estadoTxt">Iniciando…</span><span id="masDisp" class="mas-disp" hidden></span><span aria-hidden="true">▾</span></button>
+    <div id="hoverDisp" class="hover-disp" role="tooltip"></div>
+    <div id="menuDisp" class="menu" role="menu" aria-label="Dispositivos" hidden></div>
+  </div>
   <div class="relleno"></div>
   <button id="btnDeshacer" class="icono solo-editor" aria-label="Deshacer (Ctrl+Z)" title="Deshacer (Ctrl+Z)"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 4L2 7l3 3M2.5 7H10a4 4 0 010 8H8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg></button>
   <button id="btnRehacer" class="icono solo-editor" aria-label="Rehacer (Ctrl+Y)" title="Rehacer (Ctrl+Y)"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M11 4l3 3-3 3M13.5 7H6a4 4 0 000 8h2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg></button>
@@ -64,9 +68,10 @@
 
   <main class="centro">
     <div class="herramientas">
-      <span class="mono tenue">480 × 480</span>
+      <span id="tamLienzo" class="mono tenue">480 × 480</span>
+      <div id="barraForma" class="barra-forma" hidden></div>
       <div class="relleno"></div>
-      <span class="tenue">Arrastra para mover (Alt: copia · Ctrl: sin guías) · Esquinas: tamaño · Flechas: 1 px · <kbd>?</kbd> todos los atajos</span>
+      <span class="tenue">Arrastra para mover (Alt: copia · Ctrl: sin guías) · Esquinas: tamaño · En medio: ancho o alto · Flechas: 1 px · <kbd>?</kbd> todos los atajos</span>
     </div>
     <div class="escenario">
       <div class="bisel">
@@ -77,7 +82,7 @@
         <div id="marco" class="marco" hidden></div>
           <div id="guiaV" class="guia v" hidden></div>
           <div id="guiaH" class="guia h" hidden></div>
-          <div id="caja" class="caja" hidden><span id="cajaTxt" class="caja-txt"></span><i class="tir nw"></i><i class="tir ne"></i><i class="tir sw"></i><i class="tir se"></i></div>
+          <div id="caja" class="caja" hidden><span id="cajaTxt" class="caja-txt"></span><i class="tir nw"></i><i class="tir ne"></i><i class="tir sw"></i><i class="tir se"></i><i class="tir n"></i><i class="tir s"></i><i class="tir w"></i><i class="tir e"></i></div>
         </div>
       </div>
     </div>
@@ -91,7 +96,7 @@
       <span class="chip" id="chipAudio" hidden title=""><span id="cAudio" class="punto gris"></span><span id="tAudio"></span></span>
       <span class="chip" id="chipVideo" hidden title=""><span id="cVideo" class="punto gris"></span><span id="tVideo"></span></span>
       <div class="relleno"></div>
-      <label for="brillo" class="tenue">Brillo</label>
+      <label id="brilloEtq" for="brillo" class="tenue">Brillo</label>
       <input id="brillo" type="range" min="0" max="100" step="5">
       <span id="tBrillo" class="mono ancho-num">100%</span>
       <button id="btnRotar" class="control mono" aria-label="Rotar 90 grados" title="Rotar 90°">⟳ <span id="tRot">0°</span></button>
@@ -107,6 +112,7 @@
   <form id="modalForm" class="modal-caja">
     <label id="modalTxt" for="modalInput"></label>
     <input id="modalInput" class="control" autocomplete="off">
+    <select id="modalLista" class="control" aria-labelledby="modalTxt" hidden></select>
     <p id="modalError" class="error-txt"></p>
     <div class="modal-botones"><button type="button" id="modalNo" class="control">Cancelar</button><button type="submit" id="modalSi" class="principal">Aceptar</button></div>
   </form>

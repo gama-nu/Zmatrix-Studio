@@ -2,7 +2,7 @@
 /*
  * Captura del audio de la PC para las visualizaciones de musica.
  * Usa una ventana oculta (WebAudio) que solo existe mientras el diseno del LCD tiene un elemento
- * "musica": sin musica en el diseno no se captura nada ni se gasta memoria.
+ * "musica" (o un dato que depende de ella): sin musica en el diseno no se captura nada ni se gasta memoria.
  * El audio se toma con el "loopback" de Windows (lo mismo que suena en las bocinas/audifonos).
  */
 const path = require('path');
@@ -69,6 +69,6 @@ class CapturaAudio {
   }
 }
 
-const usaMusica = (d) => !!(d && Array.isArray(d.elementos) && d.elementos.some((e) => e && e.tipo === 'musica' && e.activo !== false));
+const usaMusica = (d) => !!(d && Array.isArray(d.elementos) && d.elementos.some((e) => e && e.activo !== false && (e.tipo === 'musica' || [e, e.visibleSi, e.ocultarSi].some((x) => x && x.metrica === 'musica'))));
 
 module.exports = { CapturaAudio, usaMusica };
